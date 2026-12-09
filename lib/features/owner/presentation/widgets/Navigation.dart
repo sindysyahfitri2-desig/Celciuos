@@ -184,6 +184,7 @@ class OwnerNavigation extends StatelessWidget {
     this.onProfileTap,
     this.onStok,
     this.onLogout,
+    this.stockAlertCount = 0,
   });
 
   final int selectedIndex;
@@ -200,6 +201,7 @@ class OwnerNavigation extends StatelessWidget {
   final VoidCallback? onProfileTap;
   final VoidCallback? onStok;
   final VoidCallback? onLogout;
+  final int stockAlertCount;
 
   // Navigasi hanya dijalankan satu kali.
   void _navigateTo(int index) {
@@ -223,6 +225,7 @@ class OwnerNavigation extends StatelessWidget {
                   return _SidebarItem(
                     destination: _destinations[index],
                     selected: selectedIndex == index,
+                    badgeCount: index == 3 ? stockAlertCount : 0,
                     onTap: () => _navigateTo(index),
                   );
                 },
@@ -345,11 +348,13 @@ class _SidebarItem extends StatefulWidget {
     required this.destination,
     required this.selected,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final _OwnerDestination destination;
   final bool selected;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   State<_SidebarItem> createState() => _SidebarItemState();
@@ -406,6 +411,25 @@ class _SidebarItemState extends State<_SidebarItem> {
                     ),
                   ),
                 ),
+                if (widget.badgeCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      widget.badgeCount > 99 ? '99+' : '${widget.badgeCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -425,11 +449,13 @@ class OwnerBottomNavigation extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     this.bottomInset,
+    this.stockAlertCount = 0,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final double? bottomInset;
+  final int stockAlertCount;
 
   static const double barHeight = 62;
   static const double overhang = 26;
@@ -484,6 +510,7 @@ class OwnerBottomNavigation extends StatelessWidget {
                               destination: _destinations[i],
                               selected: selectedIndex == i,
                               visibility: (pos - i).abs().clamp(0.0, 1.0),
+                              badgeCount: i == 3 ? stockAlertCount : 0,
                               onTap: () => onDestinationSelected(i),
                             ),
                           ),
@@ -629,12 +656,14 @@ class _BottomItem extends StatelessWidget {
     required this.selected,
     required this.visibility,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final _OwnerDestination destination;
   final bool selected;
   final double visibility;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -650,10 +679,39 @@ class _BottomItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                destination.icon,
-                size: 24,
-                color: Colors.white,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    destination.icon,
+                    size: 24,
+                    color: Colors.white,
+                  ),
+                  if (badgeCount > 0)
+                    Positioned(
+                      right: -8,
+                      top: -5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4.5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: _ownerNavy, width: 1.2),
+                        ),
+                        child: Text(
+                          badgeCount > 9 ? '9+' : '$badgeCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 3),
               Padding(

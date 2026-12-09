@@ -6,6 +6,7 @@ import 'package:kasir_celcious_coffe/data/payment_proof_store.dart';
 import 'package:kasir_celcious_coffe/data/transaction_store.dart';
 import 'package:kasir_celcious_coffe/data/produk_data.dart';
 import 'package:kasir_celcious_coffe/data/api_service.dart';
+import 'package:kasir_celcious_coffe/features/owner/application/stock_management_service.dart';
 
 /// Builds and persists cashier orders and completed transactions.
 class CashierTransactionService {
@@ -214,6 +215,8 @@ class CashierTransactionService {
           transaction: {},
         );
       }
+      // Segarkan cache stok karena transaksi otomatis memotong stok bahan baku sesuai resep
+      StockManagementService.invalidateCache();
     } catch (_) {
       if (proofPath != null) await PaymentProofStore.delete(proofPath);
       rethrow;

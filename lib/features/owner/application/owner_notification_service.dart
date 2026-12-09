@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:kasir_celcious_coffe/data/api_service.dart';
+import 'package:kasir_celcious_coffe/features/owner/application/stock_control_helper.dart';
 
 enum OwnerNotifType { stok, shift, order }
 
@@ -12,6 +13,8 @@ class OwnerNotificationItem {
     required this.type,
     required this.targetMenuIndex,
     this.isUrgent = false,
+    this.idBahanBaku,
+    this.saranRestock,
   });
 
   final String id;
@@ -21,6 +24,8 @@ class OwnerNotificationItem {
   final OwnerNotifType type;
   final int targetMenuIndex; // 3 = Manajemen Stok, 4 = Transaksi
   final bool isUrgent;
+  final int? idBahanBaku;
+  final double? saranRestock;
 }
 
 class OwnerNotificationService {
@@ -65,47 +70,101 @@ class OwnerNotificationService {
 
       final items = <OwnerNotificationItem>[];
 
-      // 1. STOK BAHAN BAKU MENIPIS / HABIS
+      // 1. STOK BAHAN BAKU: HABIS, MENIPIS, MENDEKATI MINIMUM (EARLY WARNING), & BERLEBIH
+      final customMaxMap = await StockControlHelper.loadCustomMaxStocks();
       final bahanRaw = results[0]['data'];
       if (bahanRaw is List) {
+        final stockAlerts = <OwnerNotificationItem>[];
         for (final row in bahanRaw.whereType<Map>()) {
-          final nama = row['nama_bahan_baku']?.toString() ?? 'Bahan Baku';
-          final satuan = row['satuan']?.toString() ?? '';
-          final stok = _num(row['stok']);
-          final minStok = _num(row['stok_minimum']);
+          final eval = StockControlHelper.evaluate(
+            Map<String, dynamic>.from(row),
+            customMaxMap: customMaxMap,
+          );
+          final stokTxt = StockControlHelper.formatQty(eval.stok);
+          final minTxt = StockControlHelper.formatQty(eval.stokMinimum);
+          final maxTxt = StockControlHelper.formatQty(eval.stokMaksimum);
+          final saranTxt = StockControlHelper.formatQty(eval.saranJumlahRestock);
 
-          if (stok <= 0) {
-            items.add(
-              OwnerNotificationItem(
-                id: 'stok-habis-${row['id_bahan_baku']}',
-                title: 'Stok Habis: $nama',
-                subtitle: 'Tersisa 0 $satuan — segera lakukan restock bahan baku.',
-                timeLabel: 'Prioritas',
-                type: OwnerNotifType.stok,
-                targetMenuIndex: 3,
-                isUrgent: true,
-              ),
-            );
-          } else if (minStok > 0 && stok <= minStok) {
-            final stokTxt = stok == stok.roundToDouble()
-                ? stok.toInt().toString()
-                : stok.toStringAsFixed(1);
-            final minTxt = minStok == minStok.roundToDouble()
-                ? minStok.toInt().toString()
-                : minStok.toStringAsFixed(1);
-            items.add(
-              OwnerNotificationItem(
-                id: 'stok-tipis-${row['id_bahan_baku']}',
-                title: 'Stok Menipis: $nama',
-                subtitle: 'Tersisa $stokTxt $satuan (batas minimum $minTxt $satuan).',
-                timeLabel: 'Perlu Restock',
-                type: OwnerNotifType.stok,
-                targetMenuIndex: 3,
-                isUrgent: true,
-              ),
-            );
+          switch (eval.level) {
+            case StockControlLevel.habis:
+              stockAlerts.add(
+                OwnerNotificationItem(
+                  id: 'stok-habis-${eval.idBahanBaku}',
+                  title: 'Stok Habis: ${eval.nama}',
+                  subtitle:
+                      'Tersisa 0 ${eval.satuan} — segera restock +$saranTxt ${eval.satuan} agar transaksi tidak terganggu.',
+                  timeLabel: 'Prioritas',
+                  type: OwnerNotifType.stok,
+                  targetMenuIndex: 3,
+                  isUrgent: true,
+                  idBahanBaku: eval.idBahanBaku,
+                  saranRestock: eval.saranJumlahRestock,
+                ),
+              );
+              break;
+            case StockControlLevel.menipis:
+              stockAlerts.add(
+                OwnerNotificationItem(
+                  id: 'stok-tipis-${eval.idBahanBaku}',
+                  title: 'Stok Menipis: ${eval.nama}',
+                  subtitle:
+                      'Tersisa $stokTxt ${eval.satuan} (batas min $minTxt ${eval.satuan}) — saran belanja +$saranTxt ${eval.satuan}.',
+                  timeLabel: 'Wajib Restock',
+                  type: OwnerNotifType.stok,
+                  targetMenuIndex: 3,
+                  isUrgent: true,
+                  idBahanBaku: eval.idBahanBaku,
+                  saranRestock: eval.saranJumlahRestock,
+                ),
+              );
+              break;
+            case StockControlLevel.mendekatiMinimum:
+              stockAlerts.add(
+                OwnerNotificationItem(
+                  id: 'stok-hampir-min-${eval.idBahanBaku}',
+                  title: 'Hampir Minimum: ${eval.nama}',
+                  subtitle:
+                      'Tersisa $stokTxt ${eval.satuan} (mendekati min $minTxt ${eval.satuan}) — siapkan belanja +$saranTxt ${eval.satuan} sebelum habis.',
+                  timeLabel: 'Peringatan Dini',
+                  type: OwnerNotifType.stok,
+                  targetMenuIndex: 3,
+                  isUrgent: true,
+                  idBahanBaku: eval.idBahanBaku,
+                  saranRestock: eval.saranJumlahRestock,
+                ),
+              );
+              break;
+            case StockControlLevel.berlebih:
+              stockAlerts.add(
+                OwnerNotificationItem(
+                  id: 'stok-berlebih-${eval.idBahanBaku}',
+                  title: 'Stok Menumpuk: ${eval.nama}',
+                  subtitle:
+                      'Tersedia $stokTxt ${eval.satuan} (batas maks $maxTxt ${eval.satuan}) — tunda restock agar modal ${_rp(eval.modalBerlebih)} tidak tertanam.',
+                  timeLabel: 'Kontrol Stok',
+                  type: OwnerNotifType.stok,
+                  targetMenuIndex: 3,
+                  isUrgent: false,
+                  idBahanBaku: eval.idBahanBaku,
+                ),
+              );
+              break;
+            case StockControlLevel.aman:
+              break;
           }
         }
+        // Urutkan agar Habis -> Menipis -> Hampir Minimum -> Berlebih
+        stockAlerts.sort((a, b) {
+          int rank(OwnerNotificationItem item) {
+            if (item.id.startsWith('stok-habis-')) return 0;
+            if (item.id.startsWith('stok-tipis-')) return 1;
+            if (item.id.startsWith('stok-hampir-min-')) return 2;
+            return 3;
+          }
+
+          return rank(a).compareTo(rank(b));
+        });
+        items.addAll(stockAlerts);
       }
 
       // 2. SHIFT AKTIF & PENGAWASAN KAS LACI

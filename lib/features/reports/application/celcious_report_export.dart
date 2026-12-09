@@ -98,6 +98,11 @@ class CelciousTransactionReportData {
 
   num get grandTotal => totalSiang + totalMalam;
   int get totalTransaksi => siangRows.length + malamRows.length;
+  int get totalItemSiang =>
+      siangRows.fold<int>(0, (sum, r) => sum + r.jumlahPemesanan);
+  int get totalItemMalam =>
+      malamRows.fold<int>(0, (sum, r) => sum + r.jumlahPemesanan);
+  int get totalItemKeseluruhan => totalItemSiang + totalItemMalam;
 }
 
 class CelciousCashDrawerShiftRow {
@@ -659,18 +664,47 @@ class CelciousReportExport {
         }
       }
 
-      // Baris Total
+      // Baris Total per Shift (termasuk jumlah transaksi & jumlah pesanan)
+      final totalItemShift = rows.fold<int>(0, (s, r) => s + r.jumlahPemesanan);
       writeMerged(
         row,
         0,
-        5,
-        'Total',
+        3,
+        'Total (${rows.length} Transaksi)',
         bold: true,
         size: 10,
         align: xl.HorizontalAlign.Center,
         bg: subBgHex,
         bordered: true,
       );
+      sheet.cell(idx(4, row))
+        ..value = xl.TextCellValue('$totalItemShift')
+        ..cellStyle = xl.CellStyle(
+          bold: true,
+          fontSize: 10,
+          horizontalAlign: xl.HorizontalAlign.Center,
+          verticalAlign: xl.VerticalAlign.Center,
+          backgroundColorHex: subBgHex,
+          fontColorHex: navyHex,
+          leftBorder: thinBorder,
+          rightBorder: thinBorder,
+          topBorder: thinBorder,
+          bottomBorder: thinBorder,
+        );
+      sheet.cell(idx(5, row))
+        ..value = xl.TextCellValue('-')
+        ..cellStyle = xl.CellStyle(
+          bold: true,
+          fontSize: 10,
+          horizontalAlign: xl.HorizontalAlign.Center,
+          verticalAlign: xl.VerticalAlign.Center,
+          backgroundColorHex: subBgHex,
+          fontColorHex: navyHex,
+          leftBorder: thinBorder,
+          rightBorder: thinBorder,
+          topBorder: thinBorder,
+          bottomBorder: thinBorder,
+        );
       final totalCell = sheet.cell(idx(6, row));
       final emptyZero = rows.isEmpty && totalAmount == 0;
       totalCell.value = xl.TextCellValue(
@@ -728,6 +762,74 @@ class CelciousReportExport {
       rows: r.malamRows,
       totalAmount: r.totalMalam,
     );
+    row++;
+
+    // Ringkasan Total Keseluruhan Transaksi (Semua Shift)
+    writeMerged(
+      row,
+      0,
+      6,
+      'RINGKASAN TOTAL KESELURUHAN TRANSAKSI',
+      bold: true,
+      size: 10,
+      align: xl.HorizontalAlign.Left,
+      bg: navyHex,
+      fg: xl.ExcelColor.fromHexString('FFFFFFFF'),
+      bordered: true,
+    );
+    row++;
+    writeMerged(
+      row,
+      0,
+      3,
+      'Shift Pagi: ${r.siangRows.length} Transaksi (${r.totalItemSiang} Item)  |  Shift Malam: ${r.malamRows.length} Transaksi (${r.totalItemMalam} Item)',
+      size: 9,
+      align: xl.HorizontalAlign.Left,
+      bg: subBgHex,
+      bordered: true,
+    );
+    sheet.cell(idx(4, row))
+      ..value = xl.TextCellValue('${r.totalItemKeseluruhan}')
+      ..cellStyle = xl.CellStyle(
+        bold: true,
+        fontSize: 10,
+        horizontalAlign: xl.HorizontalAlign.Center,
+        verticalAlign: xl.VerticalAlign.Center,
+        backgroundColorHex: subBgHex,
+        fontColorHex: navyHex,
+        leftBorder: thinBorder,
+        rightBorder: thinBorder,
+        topBorder: thinBorder,
+        bottomBorder: thinBorder,
+      );
+    sheet.cell(idx(5, row))
+      ..value = xl.TextCellValue('${r.totalTransaksi} Trx')
+      ..cellStyle = xl.CellStyle(
+        bold: true,
+        fontSize: 10,
+        horizontalAlign: xl.HorizontalAlign.Center,
+        verticalAlign: xl.VerticalAlign.Center,
+        backgroundColorHex: subBgHex,
+        fontColorHex: navyHex,
+        leftBorder: thinBorder,
+        rightBorder: thinBorder,
+        topBorder: thinBorder,
+        bottomBorder: thinBorder,
+      );
+    sheet.cell(idx(6, row))
+      ..value = xl.TextCellValue(formatRupiah(r.grandTotal))
+      ..cellStyle = xl.CellStyle(
+        bold: true,
+        fontSize: 10,
+        horizontalAlign: xl.HorizontalAlign.Right,
+        verticalAlign: xl.VerticalAlign.Center,
+        backgroundColorHex: subBgHex,
+        fontColorHex: navyHex,
+        leftBorder: thinBorder,
+        rightBorder: thinBorder,
+        topBorder: thinBorder,
+        bottomBorder: thinBorder,
+      );
     row += 2;
 
     // Tanda Tangan
@@ -1193,6 +1295,7 @@ class CelciousReportExport {
       }
 
       final emptyZero = rows.isEmpty && total == 0;
+      final totalItemShift = rows.fold<int>(0, (s, r) => s + r.jumlahPemesanan);
       tableRows.add(
         pw.TableRow(
           decoration: pw.BoxDecoration(color: subBgPdf),
@@ -1210,9 +1313,31 @@ class CelciousReportExport {
               ),
             ),
             pw.SizedBox(),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+              child: pw.Text(
+                '${rows.length} Trx',
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  fontSize: 8.2,
+                  fontWeight: pw.FontWeight.bold,
+                  color: navyPdf,
+                ),
+              ),
+            ),
             pw.SizedBox(),
-            pw.SizedBox(),
-            pw.SizedBox(),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+              child: pw.Text(
+                '$totalItemShift',
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  fontSize: 8.2,
+                  fontWeight: pw.FontWeight.bold,
+                  color: navyPdf,
+                ),
+              ),
+            ),
             pw.SizedBox(),
             pw.Padding(
               padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
@@ -1312,7 +1437,47 @@ class CelciousReportExport {
             rows: r.malamRows,
             total: r.totalMalam,
           ),
-          pw.SizedBox(height: 28),
+          pw.SizedBox(height: 16),
+          pw.Container(
+            decoration: pw.BoxDecoration(
+              color: subBgPdf,
+              border: pw.Border.all(color: navyPdf, width: 1),
+              borderRadius: pw.BorderRadius.circular(4),
+            ),
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'RINGKASAN TOTAL KESELURUHAN TRANSAKSI',
+                  style: pw.TextStyle(
+                    fontSize: 9,
+                    fontWeight: pw.FontWeight.bold,
+                    color: navyPdf,
+                  ),
+                ),
+                pw.SizedBox(height: 5),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      'Shift Pagi: ${r.siangRows.length} transaksi (${r.totalItemSiang} item)  |  Shift Malam: ${r.malamRows.length} transaksi (${r.totalItemMalam} item)',
+                      style: pw.TextStyle(fontSize: 8.2, color: mutedPdf),
+                    ),
+                    pw.Text(
+                      'Total: ${r.totalTransaksi} Transaksi (${r.totalItemKeseluruhan} Item)  |  ${formatRupiah(r.grandTotal)}',
+                      style: pw.TextStyle(
+                        fontSize: 8.8,
+                        fontWeight: pw.FontWeight.bold,
+                        color: navyPdf,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 24),
           _pdfSignatureBlock(
             locationDate: r.locationDate,
             ownerName: r.ownerName,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kasir_celcious_coffe/features/owner/application/owner_notification_service.dart';
@@ -15,6 +16,7 @@ import 'package:kasir_celcious_coffe/data/dashboard_service.dart';
 import 'package:kasir_celcious_coffe/data/owner_profile_store.dart';
 import 'package:kasir_celcious_coffe/data/transaction_store.dart';
 import 'KelolaLaporan.dart';
+import 'laporan_tahunan_pendapatan_view.dart';
 
 // ============================================================
 // WARNA DAN HELPER
@@ -60,6 +62,8 @@ class _DashboardOwnerState extends State<DashboardOwner> {
   bool _openProfileOnPengaturan = false;
   int _profileRequestId = 0;
   List<OwnerNotificationItem> _notifications = const [];
+  final ValueNotifier<List<OwnerNotificationItem>> _stockAlertsNotifier =
+      ValueNotifier<List<OwnerNotificationItem>>(const []);
   final Set<String> _readNotificationIds = {};
   Timer? _notifTimer;
   bool _loadingNotif = false;
@@ -96,14 +100,23 @@ class _DashboardOwnerState extends State<DashboardOwner> {
   @override
   void dispose() {
     _notifTimer?.cancel();
+    _stockAlertsNotifier.dispose();
     OwnerProfileStore.ownerName.removeListener(_onOwnerProfileChanged);
     OwnerProfileStore.photoBytes.removeListener(_onOwnerProfileChanged);
     OwnerProfileStore.photoUrl.removeListener(_onOwnerProfileChanged);
     super.dispose();
   }
 
+  int get _urgentStockAlertCount => _notifications
+      .where((n) => n.type == OwnerNotifType.stok && n.isUrgent)
+      .length;
+
   int get _unreadNotifCount => _notifications
-      .where((n) => !_readNotificationIds.contains(n.id))
+      .where(
+        (n) =>
+            !_readNotificationIds.contains(n.id) ||
+            (n.type == OwnerNotifType.stok && n.isUrgent),
+      )
       .length;
 
   Future<void> _muatNotifikasi() async {
@@ -112,6 +125,9 @@ class _DashboardOwnerState extends State<DashboardOwner> {
     try {
       final items = await OwnerNotificationService.fetchAll();
       if (!mounted) return;
+      _stockAlertsNotifier.value = items
+          .where((n) => n.type == OwnerNotifType.stok && n.isUrgent)
+          .toList();
       setState(() {
         _notifications = items;
       });
@@ -681,6 +697,7 @@ class _DashboardOwnerState extends State<DashboardOwner> {
                     child: OwnerNavigation(
                       selectedIndex: selectedMenu,
                       ownerName: _currentOwnerName,
+                      stockAlertCount: _urgentStockAlertCount,
                       onDestinationSelected: _pilihMenuDariDrawer,
                       onDashboard: () => _pilihMenuDariDrawer(0),
                       onLaporan: () => _pilihMenuDariDrawer(1),
@@ -708,6 +725,7 @@ class _DashboardOwnerState extends State<DashboardOwner> {
                         OwnerNavigation(
                           selectedIndex: selectedMenu,
                           ownerName: _currentOwnerName,
+                          stockAlertCount: _urgentStockAlertCount,
                           onDestinationSelected: selectMenu,
                           onDashboard: () => selectMenu(0),
                           onLaporan: () => selectMenu(1),
@@ -735,7 +753,11 @@ class _DashboardOwnerState extends State<DashboardOwner> {
 
   Widget _buildPageForIndex(int index) {
     return switch (index) {
-      0 => _DashboardBody(namaOwner: _currentOwnerName),
+      0 => _DashboardBody(
+        namaOwner: _currentOwnerName,
+        stockAlertsListenable: _stockAlertsNotifier,
+        onOpenManajemenStok: () => selectMenu(3),
+      ),
       1 => _buildLaporan(),
       2 => const owner_products.ProdukPage(),
       3 => const ManajemenStokPage(),
@@ -749,7 +771,11 @@ class _DashboardOwnerState extends State<DashboardOwner> {
         initialOpenProfile: _openProfileOnPengaturan,
         profileRequestId: _profileRequestId,
       ),
-      _ => _DashboardBody(namaOwner: _currentOwnerName),
+      _ => _DashboardBody(
+        namaOwner: _currentOwnerName,
+        stockAlertsListenable: _stockAlertsNotifier,
+        onOpenManajemenStok: () => selectMenu(3),
+      ),
     };
   }
 
@@ -935,9 +961,15 @@ class _DashboardOwnerState extends State<DashboardOwner> {
 // ============================================================
 
 class _DashboardBody extends StatefulWidget {
-  const _DashboardBody({required this.namaOwner});
+  const _DashboardBody({
+    required this.namaOwner,
+    this.stockAlertsListenable,
+    this.onOpenManajemenStok,
+  });
 
   final String namaOwner;
+  final ValueListenable<List<OwnerNotificationItem>>? stockAlertsListenable;
+  final VoidCallback? onOpenManajemenStok;
 
   @override
   State<_DashboardBody> createState() => _DashboardBodyState();
@@ -949,6 +981,7 @@ class _DashboardBodyState extends State<_DashboardBody>
   late final AnimationController _entryController;
   Map<String, dynamic>? _dashboardData;
   bool _isLoading = false;
+  bool _showAnnualChart = false;
   Object? _error;
 
   late final Animation<double> _headerAnimation;
@@ -1038,6 +1071,45 @@ class _DashboardBodyState extends State<_DashboardBody>
       ..forward();
   }
 
+  Widget _chartModeTab({
+    required String label,
+    required IconData icon,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? ownerNavy : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: active ? Colors.white : ownerNavy,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: active ? Colors.white : ownerNavy,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _animatedCard(int index, Widget child) {
     return AnimatedBuilder(
       animation: _cardAnimations[index],
@@ -1123,10 +1195,12 @@ class _DashboardBodyState extends State<_DashboardBody>
           );
         }
 
-        final detailMetode = rincianMetode.isEmpty
-            ? 'Tunai Rp. ${_formatNumber(kasLaci)} • '
-                  'Non Tunai Rp. ${_formatNumber(totalNonTunai)}'
-            : rincianMetode.join(' • ');
+        final nonTunaiPct = omzet > 0
+            ? ((totalNonTunai / omzet) * 100).round()
+            : 0;
+        final nonTunaiDetail = metode.isEmpty
+            ? 'Tunai Rp. ${_formatNumber(kasLaci)} ($nonTunaiPct% Non-Tunai)'
+            : '${rincianMetode.join(' • ')} ($nonTunaiPct% Non-Tunai)';
 
         final summaries = [
           _SummaryData(
@@ -1138,13 +1212,11 @@ class _DashboardBodyState extends State<_DashboardBody>
             progress: (omzet / 4000000).clamp(0.0, 1.0),
           ),
           _SummaryData(
-            title: 'Kas Laci & Non Tunai',
-            amount: kasLaci + totalNonTunai > 0
-                ? kasLaci + totalNonTunai
-                : omzet,
-            icon: Icons.account_balance_wallet_outlined,
+            title: 'Pembayaran Non-Tunai',
+            amount: totalNonTunai,
+            icon: Icons.qr_code_2_rounded,
             accent: const Color(0xFF1687A7),
-            detail: detailMetode,
+            detail: nonTunaiDetail,
             progress: omzet > 0 ? (totalNonTunai / omzet).clamp(0.0, 1.0) : 0,
           ),
           _SummaryData(
@@ -1222,7 +1294,127 @@ class _DashboardBodyState extends State<_DashboardBody>
                           ),
                         ),
                       ),
-                      SizedBox(height: isPhone ? 22 : 34),
+                      SizedBox(height: isPhone ? 16 : 22),
+
+                      // Banner Peringatan Dini Stok Minimum (muncul sebelum stok habis)
+                      if (widget.stockAlertsListenable != null)
+                        ValueListenableBuilder<List<OwnerNotificationItem>>(
+                          valueListenable: widget.stockAlertsListenable!,
+                          builder: (context, alerts, _) {
+                            if (alerts.isEmpty) return const SizedBox.shrink();
+                            final habisCount = alerts
+                                .where((a) => a.id.startsWith('stok-habis-'))
+                                .length;
+                            final menipisCount = alerts
+                                .where((a) => a.id.startsWith('stok-tipis-'))
+                                .length;
+                            final diniCount = alerts
+                                .where((a) => a.id.startsWith('stok-hampir-min-'))
+                                .length;
+                            final isCritical = habisCount > 0 || menipisCount > 0;
+                            final accent = isCritical
+                                ? const Color(0xFFDC4C5B)
+                                : const Color(0xFFD97706);
+                            final previewNames = alerts
+                                .take(3)
+                                .map((a) => a.title.replaceFirst(RegExp(r'^[^:]+:\s*'), ''))
+                                .join(', ');
+                            final extra = alerts.length > 3
+                                ? ' +${alerts.length - 3} lainnya'
+                                : '';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.09),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(alpha: 0.16),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        isCritical
+                                            ? Icons.warning_amber_rounded
+                                            : Icons.notifications_active_rounded,
+                                        color: accent,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Peringatan Stok Minimum (${alerts.length} Bahan)',
+                                            style: TextStyle(
+                                              color: accent,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${habisCount > 0 ? '$habisCount habis • ' : ''}'
+                                            '${menipisCount > 0 ? '$menipisCount menipis • ' : ''}'
+                                            '${diniCount > 0 ? '$diniCount hampir minimum • ' : ''}'
+                                            '$previewNames$extra',
+                                            style: const TextStyle(
+                                              color: Color(0xFF334155),
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (widget.onOpenManajemenStok != null) ...[
+                                      const SizedBox(width: 10),
+                                      ElevatedButton(
+                                        onPressed: widget.onOpenManajemenStok,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: accent,
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Cek & Restock',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
 
                       // Kartu ringkasan adaptif:
                       // - HP (< 600px): 1 kartu utama penuh di atas + 2 kartu sejajar di bawah (teks besar & nyaman dibaca)
@@ -1282,21 +1474,62 @@ class _DashboardBodyState extends State<_DashboardBody>
                           ],
                         ),
 
-                      SizedBox(height: isPhone ? 20 : 28),
+                      SizedBox(height: isPhone ? 20 : 26),
 
-                      FadeTransition(
-                        opacity: _cardAnimations[2],
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.06),
-                            end: Offset.zero,
-                          ).animate(_cardAnimations[2]),
-                          child: _SalesChartCard(
-                            controller: _chartController,
-                            data: grafik,
+                      // Switch 1 kartu grafik terpadu: Harian (Per Jam) vs Tahunan (Jan-Des)
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: _softShadow(),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _chartModeTab(
+                                  label: 'Hari Ini (Per Jam)',
+                                  icon: Icons.schedule_rounded,
+                                  active: !_showAnnualChart,
+                                  onTap: () =>
+                                      setState(() => _showAnnualChart = false),
+                                ),
+                                const SizedBox(width: 4),
+                                _chartModeTab(
+                                  label: 'Tahunan (Jan–Des)',
+                                  icon: Icons.bar_chart_rounded,
+                                  active: _showAnnualChart,
+                                  onTap: () =>
+                                      setState(() => _showAnnualChart = true),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
+                      const SizedBox(height: 12),
+
+                      if (!_showAnnualChart)
+                        FadeTransition(
+                          opacity: _cardAnimations[2],
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.06),
+                              end: Offset.zero,
+                            ).animate(_cardAnimations[2]),
+                            child: _SalesChartCard(
+                              controller: _chartController,
+                              data: grafik,
+                            ),
+                          ),
+                        )
+                      else
+                        const AnnualRevenueChartPanel(
+                          showMonthlyTable: false,
+                          title: 'GRAFIK & PENDAPATAN TAHUNAN CELCIOUS',
+                        ),
                     ],
                   ),
                 ),
@@ -1897,7 +2130,7 @@ class _SalesChartCardState extends State<_SalesChartCard> {
 // WRAPPER LIVE KELOLA LAPORAN OWNER (TERHUBUNG KE BACKEND API)
 // ============================================================
 
-enum _PeriodeLaporanOwner { hariIni, bulanIni, semua }
+enum _PeriodeLaporanOwner { hariIni, bulanIni, tahunan, semua }
 
 class _OwnerLaporanLivePage extends StatefulWidget {
   const _OwnerLaporanLivePage({required this.namaOwner});
@@ -1913,6 +2146,7 @@ class _OwnerLaporanLivePageState extends State<_OwnerLaporanLivePage> {
   static Map<String, dynamic>? _cachedShiftRes;
 
   _PeriodeLaporanOwner _periode = _PeriodeLaporanOwner.hariIni;
+  int _selectedYear = DateTime.now().year;
   bool _loading = true;
   LaporanPreviewData? _previewData;
   String _judulLaporan = 'LAPORAN TRANSAKSI CELCIOUS COFFEE';
@@ -1969,7 +2203,7 @@ class _OwnerLaporanLivePageState extends State<_OwnerLaporanLivePage> {
 
     final now = DateTime.now();
     late DateTime dari;
-    final sampai = now;
+    var sampai = now;
     late String judul;
     late String labelPeriode;
 
@@ -1982,6 +2216,11 @@ class _OwnerLaporanLivePageState extends State<_OwnerLaporanLivePage> {
         dari = DateTime(now.year, now.month, 1);
         judul = 'LAPORAN TRANSAKSI BULANAN CELCIOUS COFFEE';
         labelPeriode = '${_bulan[now.month - 1]} ${now.year}';
+      case _PeriodeLaporanOwner.tahunan:
+        dari = DateTime(_selectedYear, 1, 1);
+        sampai = DateTime(_selectedYear, 12, 31);
+        judul = 'LAPORAN TRANSAKSI TAHUNAN CELCIOUS COFFEE';
+        labelPeriode = 'Tahun $_selectedYear';
       case _PeriodeLaporanOwner.semua:
         dari = DateTime(2024, 1, 1);
         judul = 'LAPORAN TRANSAKSI KESELURUHAN CELCIOUS COFFEE';
@@ -2210,6 +2449,8 @@ class _OwnerLaporanLivePageState extends State<_OwnerLaporanLivePage> {
           namaKasirMalam: namaKasirMalam,
           namaOwner: widget.namaOwner,
           alamatToko: alamatToko,
+          periodeDari: dari,
+          periodeSampai: sampai,
         );
         _loading = false;
       });
@@ -2281,6 +2522,54 @@ class _OwnerLaporanLivePageState extends State<_OwnerLaporanLivePage> {
                       const SizedBox(width: 8),
                       _chipPeriode('Bulan Ini', _PeriodeLaporanOwner.bulanIni),
                       const SizedBox(width: 8),
+                      _chipPeriode('Tahunan', _PeriodeLaporanOwner.tahunan),
+                      if (_periode == _PeriodeLaporanOwner.tahunan) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          height: 32,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: ownerNavy.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              value: _selectedYear,
+                              isDense: true,
+                              style: const TextStyle(
+                                color: ownerNavy,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              items: [
+                                for (final y in [
+                                  DateTime.now().year,
+                                  DateTime.now().year - 1,
+                                  DateTime.now().year - 2,
+                                ])
+                                  DropdownMenuItem<int>(
+                                    value: y,
+                                    child: Text('$y'),
+                                  ),
+                              ],
+                              onChanged: _loading
+                                  ? null
+                                  : (y) {
+                                      if (y == null) return;
+                                      setState(() => _selectedYear = y);
+                                      _muatData(
+                                        overridePeriode:
+                                            _PeriodeLaporanOwner.tahunan,
+                                      );
+                                    },
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
                       _chipPeriode('Semua Periode', _PeriodeLaporanOwner.semua),
                     ],
                   ),
@@ -2313,6 +2602,12 @@ class _OwnerLaporanLivePageState extends State<_OwnerLaporanLivePage> {
                   judulLaporan: _judulLaporan,
                   tanggalLaporan: _tanggalLaporan,
                   previewData: _previewData,
+                  showSingleDatePicker:
+                      _periode == _PeriodeLaporanOwner.hariIni,
+                  isAnnualMode:
+                      _periode == _PeriodeLaporanOwner.tahunan ||
+                      _periode == _PeriodeLaporanOwner.semua,
+                  annualOnly: _periode == _PeriodeLaporanOwner.tahunan,
                   onDownload: _catatRiwayatCetak,
                 ),
         ),

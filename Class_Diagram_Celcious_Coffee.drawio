@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="CelciousCoffee">
+  <diagram name="Class Diagram Celcious Coffee" id="class1">
+    <mxGraphModel dx="1400" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1140" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="cd_title" value="CLASS DIAGRAM SISTEM INFORMASI POS &amp; SELF-ORDER CELCIOUS COFFEE" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="60" y="18" width="760" height="32" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 1: PengaturanToko ==================== -->
+        <mxCell id="cls_pengaturan" value="PengaturanToko" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="70" width="240" height="236" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pengaturan_attr" value="id_pengaturan&#xa;nama_toko&#xa;alamat_toko&#xa;ppn_persen&#xa;biaya_layanan&#xa;metode_bayar_aktif&#xa;pengaturan_struk&#xa;pengaturan_stiker&#xa;pengaturan_dapur" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_pengaturan">
+          <mxGeometry y="28" width="240" height="148" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pengaturan_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_pengaturan">
+          <mxGeometry y="176" width="240" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pengaturan_meth" value="+ simpanPengaturan()&#xa;+ backupData()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_pengaturan">
+          <mxGeometry y="184" width="240" height="52" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 2: Pengguna ==================== -->
+        <mxCell id="cls_pengguna" value="Pengguna" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="455" y="70" width="230" height="196" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pengguna_attr" value="id_pengguna&#xa;nama&#xa;role (owner / kasir)&#xa;pin&#xa;foto&#xa;status (aktif / nonaktif)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_pengguna">
+          <mxGeometry y="28" width="230" height="104" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pengguna_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_pengguna">
+          <mxGeometry y="132" width="230" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pengguna_meth" value="+ login()&#xa;+ gantiPin()&#xa;+ ubahStatusAktif()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_pengguna">
+          <mxGeometry y="140" width="230" height="56" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 3: ShiftKasir ==================== -->
+        <mxCell id="cls_shift" value="ShiftKasir" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="860" y="70" width="225" height="212" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_shift_attr" value="id_shift&#xa;id_pengguna&#xa;kas_awal&#xa;kas_akhir&#xa;waktu_buka&#xa;waktu_tutup&#xa;status (open / closed)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_shift">
+          <mxGeometry y="28" width="225" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_shift_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_shift">
+          <mxGeometry y="148" width="225" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_shift_meth" value="+ bukaShift()&#xa;+ gantiKasir()&#xa;+ tutupShift()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_shift">
+          <mxGeometry y="156" width="225" height="56" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 4: MutasiKasLaci ==================== -->
+        <mxCell id="cls_kaslaci" value="MutasiKasLaci" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="70" width="230" height="184" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_kaslaci_attr" value="id_mutasi_kas&#xa;id_shift&#xa;jenis (masuk / keluar)&#xa;nominal&#xa;catatan&#xa;waktu" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_kaslaci">
+          <mxGeometry y="28" width="230" height="104" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_kaslaci_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_kaslaci">
+          <mxGeometry y="132" width="230" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_kaslaci_meth" value="+ catatKasMasuk()&#xa;+ catatKasKeluar()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_kaslaci">
+          <mxGeometry y="140" width="230" height="44" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 5: Transaksi ==================== -->
+        <mxCell id="cls_transaksi" value="Transaksi" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="445" y="385" width="250" height="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_transaksi_attr" value="id_transaksi&#xa;kode&#xa;id_shift&#xa;id_pengguna&#xa;nama_pelanggan&#xa;tipe_pesanan (Dine-In / Takeaway)&#xa;subtotal&#xa;ppn&#xa;biaya_layanan&#xa;diskon&#xa;total&#xa;metode_bayar (Cash / QRIS)&#xa;status_bayar (lunas / belum_lunas)&#xa;midtrans_order_id&#xa;tanggal" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_transaksi">
+          <mxGeometry y="28" width="250" height="232" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_transaksi_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_transaksi">
+          <mxGeometry y="260" width="250" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_transaksi_meth" value="+ checkout()&#xa;+ buatQrisMidtrans()&#xa;+ catatPelunasan()&#xa;+ batalkanOrder()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_transaksi">
+          <mxGeometry y="268" width="250" height="72" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 6: DetailTransaksi ==================== -->
+        <mxCell id="cls_detail" value="DetailTransaksi" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="860" y="425" width="225" height="184" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_detail_attr" value="id_detail&#xa;id_transaksi&#xa;id_produk&#xa;jumlah&#xa;harga_satuan&#xa;catatan&#xa;subtotal_item" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_detail">
+          <mxGeometry y="28" width="225" height="118" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_detail_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_detail">
+          <mxGeometry y="146" width="225" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_detail_meth" value="+ hitungSubtotalItem()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_detail">
+          <mxGeometry y="154" width="225" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 7: Produk ==================== -->
+        <mxCell id="cls_produk" value="Produk" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="395" width="230" height="212" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_produk_attr" value="id_produk&#xa;id_kategori&#xa;nama_produk&#xa;harga&#xa;foto&#xa;status (aktif / nonaktif)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_produk">
+          <mxGeometry y="28" width="230" height="104" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_produk_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_produk">
+          <mxGeometry y="132" width="230" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_produk_meth" value="+ tambahProduk()&#xa;+ editProduk()&#xa;+ ubahStatusProduk()&#xa;+ hapusProduk()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_produk">
+          <mxGeometry y="140" width="230" height="72" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 8: Kategori ==================== -->
+        <mxCell id="cls_kategori" value="Kategori" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="705" width="230" height="128" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_kategori_attr" value="id_kategori&#xa;nama_kategori" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_kategori">
+          <mxGeometry y="28" width="230" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_kategori_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_kategori">
+          <mxGeometry y="72" width="230" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_kategori_meth" value="+ tambahKategori()&#xa;+ hapusKategori()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_kategori">
+          <mxGeometry y="80" width="230" height="48" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 9: ResepProduk ==================== -->
+        <mxCell id="cls_resep" value="ResepProduk" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="860" y="745" width="225" height="156" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_resep_attr" value="id_resep&#xa;id_produk&#xa;id_bahan_baku&#xa;jumlah" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_resep">
+          <mxGeometry y="28" width="225" height="72" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_resep_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_resep">
+          <mxGeometry y="100" width="225" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_resep_meth" value="+ simpanResep()&#xa;+ hapusItemResep()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_resep">
+          <mxGeometry y="108" width="225" height="48" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 10: BahanBaku ==================== -->
+        <mxCell id="cls_bahan" value="BahanBaku" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="455" y="830" width="230" height="224" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_bahan_attr" value="id_bahan_baku&#xa;nama_bahan_baku&#xa;kategori&#xa;satuan&#xa;stok&#xa;stok_minimum&#xa;harga_beli&#xa;status" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_bahan">
+          <mxGeometry y="28" width="230" height="132" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_bahan_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_bahan">
+          <mxGeometry y="160" width="230" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_bahan_meth" value="+ tambahBahan()&#xa;+ editBahan()&#xa;+ cekStokMinimum()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_bahan">
+          <mxGeometry y="168" width="230" height="56" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== CLASS 11: MutasiStok ==================== -->
+        <mxCell id="cls_mutasi" value="MutasiStok" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.3;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="838" width="240" height="208" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_mutasi_attr" value="id_mutasi_stok&#xa;id_bahan_baku&#xa;jenis (masuk / keluar)&#xa;jumlah&#xa;harga_beli_satuan&#xa;keterangan&#xa;tanggal" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_mutasi">
+          <mxGeometry y="28" width="240" height="118" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_mutasi_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=0;spacingRight=0;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" vertex="1" parent="cls_mutasi">
+          <mxGeometry y="146" width="240" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_mutasi_meth" value="+ catatStokMasuk()&#xa;+ catatStokKeluar()&#xa;+ potongOtomatis()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_mutasi">
+          <mxGeometry y="154" width="240" height="54" as="geometry"/>
+        </mxCell>
+
+        <!-- ==================== ASSOCIATIONS & MULTIPLICITIES (GAYA SLIDE IBU) ==================== -->
+        <!-- 1. PengaturanToko (1) - Pengguna (1) -->
+        <mxCell id="rel1" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_pengaturan" target="cls_pengguna"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m1a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="306" y="146" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m1b" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="424" y="146" width="24" height="18" as="geometry"/></mxCell>
+
+        <!-- 2. Pengguna (1) - ShiftKasir (0..*) -->
+        <mxCell id="rel2" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_pengguna" target="cls_shift"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m2a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="692" y="146" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m2b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="824" y="146" width="30" height="18" as="geometry"/></mxCell>
+
+        <!-- 3. ShiftKasir (1) - MutasiKasLaci (0..*) -->
+        <mxCell id="rel3" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_shift" target="cls_kaslaci"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m3a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1092" y="140" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m3b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1214" y="140" width="30" height="18" as="geometry"/></mxCell>
+
+        <!-- 4. Pengguna (1) - Transaksi (0..*) -->
+        <mxCell id="rel4" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_pengguna" target="cls_transaksi"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m4a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="574" y="272" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m4b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="574" y="360" width="30" height="18" as="geometry"/></mxCell>
+
+        <!-- 5. ShiftKasir (1) - Transaksi (0..*) -->
+        <mxCell id="rel5" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_shift" target="cls_transaksi">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="972" y="335"/>
+              <mxPoint x="755" y="335"/>
+              <mxPoint x="755" y="420"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m5a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="976" y="288" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m5b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="702" y="396" width="30" height="18" as="geometry"/></mxCell>
+
+        <!-- 6. Transaksi (1) - DetailTransaksi (1..*) -->
+        <mxCell id="rel6" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_transaksi" target="cls_detail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m6a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="702" y="494" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m6b" value="1..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="822" y="494" width="32" height="18" as="geometry"/></mxCell>
+
+        <!-- 7. DetailTransaksi (0..*) - Produk (1) -->
+        <mxCell id="rel7" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_detail" target="cls_produk"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m7a" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1092" y="486" width="30" height="18" as="geometry"/></mxCell>
+        <mxCell id="m7b" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1220" y="486" width="24" height="18" as="geometry"/></mxCell>
+
+        <!-- 8. Produk (0..*) - Kategori (1) -->
+        <mxCell id="rel8" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_produk" target="cls_kategori"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m8a" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1370" y="614" width="30" height="18" as="geometry"/></mxCell>
+        <mxCell id="m8b" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1370" y="680" width="24" height="18" as="geometry"/></mxCell>
+
+        <!-- 9. Produk (1) - ResepProduk (0..*) -->
+        <mxCell id="rel9" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_produk" target="cls_resep">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1165" y="560"/>
+              <mxPoint x="1165" y="823"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m9a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1220" y="538" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m9b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="1092" y="800" width="30" height="18" as="geometry"/></mxCell>
+
+        <!-- 10. BahanBaku (1) - ResepProduk (0..*) -->
+        <mxCell id="rel10" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_bahan" target="cls_resep">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="765" y="942"/>
+              <mxPoint x="765" y="823"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m10a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="692" y="920" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m10b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="824" y="800" width="30" height="18" as="geometry"/></mxCell>
+
+        <!-- 11. BahanBaku (1) - MutasiStok (0..*) -->
+        <mxCell id="rel11" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.2;rounded=0;" edge="1" parent="1" source="cls_bahan" target="cls_mutasi"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="m11a" value="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="424" y="920" width="24" height="18" as="geometry"/></mxCell>
+        <mxCell id="m11b" value="0..*" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="306" y="920" width="30" height="18" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -236,5 +236,7 @@ class RekapShift {
 
   double get totalPenjualan => penjualanTunai + penjualanQr;
 
+  int get totalTransaksi => jumlahTransaksiTunai + jumlahTransaksiQr;
+
   double get kasSeharusnya => modalAwal + penjualanTunai;
 }

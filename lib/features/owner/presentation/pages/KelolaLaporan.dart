@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kasir_celcious_coffe/data/api_service.dart';
-import 'package:kasir_celcious_coffe/features/owner/presentation/pages/stok/manajemen_stok_page.dart';
+import 'package:kasir_celcious_coffe/features/owner/presentation/pages/laporan_dokumen_preview_pages.dart';
 import 'package:kasir_celcious_coffe/features/reports/application/celcious_report_export.dart';
 import 'package:kasir_celcious_coffe/features/reports/application/report_service.dart';
 import 'package:kasir_celcious_coffe/ui/widgets/app_branding_logo.dart';
@@ -133,6 +133,8 @@ class LaporanPreviewData {
     this.kontakToko = kCelciousContact,
     this.noDokumen,
     this.sysId,
+    this.periodeDari,
+    this.periodeSampai,
   });
 
   final num? totalOmzet;
@@ -156,6 +158,8 @@ class LaporanPreviewData {
   final String kontakToko;
   final String? noDokumen;
   final String? sysId;
+  final DateTime? periodeDari;
+  final DateTime? periodeSampai;
 }
 
 /// Alias agar pemanggilan lama yang memakai `ComputedFinancialReport` tetap valid.
@@ -363,12 +367,18 @@ class KelolaLaporanContent extends StatefulWidget {
     this.previewData,
     this.judulLaporan = 'LAPORAN TRANSAKSI CELCIOUS COFFEE',
     this.tanggalLaporan = '',
+    this.showSingleDatePicker = true,
+    this.isAnnualMode = false,
+    this.annualOnly = false,
   });
 
   final VoidCallback? onDownload;
   final LaporanPreviewData? previewData;
   final String judulLaporan;
   final String tanggalLaporan;
+  final bool showSingleDatePicker;
+  final bool isAnnualMode;
+  final bool annualOnly;
 
   @override
   State<KelolaLaporanContent> createState() => _KelolaLaporanContentState();
@@ -501,7 +511,10 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
         tanggalLaporan: _activeTanggalText,
       );
 
+  bool get _showOnlyAnnualCard => widget.annualOnly && !_userPickedDate;
+
   bool get _isTransaksiMatch {
+    if (_showOnlyAnnualCard) return false;
     final keyword = _searchController.text.trim().toLowerCase();
     if (keyword.isEmpty) return true;
     final r = _report;
@@ -514,6 +527,7 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
   }
 
   bool get _isKasLaciMatch {
+    if (_showOnlyAnnualCard) return false;
     final keyword = _searchController.text.trim().toLowerCase();
     if (keyword.isEmpty) return true;
     final r = _cashDrawerReport;
@@ -528,15 +542,74 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
   }
 
   bool get _isStokMatch {
+    if (_showOnlyAnnualCard) return false;
     final keyword = _searchController.text.trim().toLowerCase();
     if (keyword.isEmpty) return true;
-    return 'laporan manajemen stok, analisis penjualan produk & waste'
+    return 'laporan manajemen stok persediaan bahan baku kontrol minimum waste'
             .contains(keyword) ||
         _activeTanggalText.toLowerCase().contains(keyword) ||
         'stok'.contains(keyword) ||
-        'produk'.contains(keyword) ||
         'waste'.contains(keyword) ||
         'bahan'.contains(keyword) ||
+        'persediaan'.contains(keyword) ||
+        'celcious'.contains(keyword);
+  }
+
+  bool get _isProdukMatch {
+    if (_showOnlyAnnualCard) return false;
+    final keyword = _searchController.text.trim().toLowerCase();
+    if (keyword.isEmpty) return true;
+    return 'laporan penjualan produk best seller slow moving analisis laba hpp'
+            .contains(keyword) ||
+        _activeTanggalText.toLowerCase().contains(keyword) ||
+        'produk'.contains(keyword) ||
+        'menu'.contains(keyword) ||
+        'best seller'.contains(keyword) ||
+        'terlaris'.contains(keyword) ||
+        'celcious'.contains(keyword);
+  }
+
+  bool get _isTahunanMatch {
+    // Laporan Tahunan hanya muncul saat filter Tahunan atau Semua Periode aktif (bukan di Hari Ini / Bulan Ini).
+    if (!widget.isAnnualMode || _userPickedDate) return false;
+    final keyword = _searchController.text.trim().toLowerCase();
+    if (keyword.isEmpty) return true;
+    return 'laporan tahunan grafik pendapatan omzet laba bersih'
+            .contains(keyword) ||
+        _activeTanggalText.toLowerCase().contains(keyword) ||
+        'tahunan'.contains(keyword) ||
+        'pendapatan'.contains(keyword) ||
+        'grafik'.contains(keyword) ||
+        'omzet'.contains(keyword) ||
+        'celcious'.contains(keyword);
+  }
+
+  bool get _isPengeluaranMatch {
+    if (_showOnlyAnnualCard) return false;
+    final keyword = _searchController.text.trim().toLowerCase();
+    if (keyword.isEmpty) return true;
+    return 'laporan pengeluaran kas keluar belanja restock bahan baku operasional'
+            .contains(keyword) ||
+        _activeTanggalText.toLowerCase().contains(keyword) ||
+        'pengeluaran'.contains(keyword) ||
+        'keluar'.contains(keyword) ||
+        'restock'.contains(keyword) ||
+        'belanja'.contains(keyword) ||
+        'celcious'.contains(keyword);
+  }
+
+  bool get _isMetodeBayarMatch {
+    if (_showOnlyAnnualCard) return false;
+    final keyword = _searchController.text.trim().toLowerCase();
+    if (keyword.isEmpty) return true;
+    return 'laporan metode pembayaran bayar tunai cash qris transfer non tunai'
+            .contains(keyword) ||
+        _activeTanggalText.toLowerCase().contains(keyword) ||
+        'metode'.contains(keyword) ||
+        'bayar'.contains(keyword) ||
+        'pembayaran'.contains(keyword) ||
+        'tunai'.contains(keyword) ||
+        'qris'.contains(keyword) ||
         'celcious'.contains(keyword);
   }
 
@@ -582,9 +655,120 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
   }
 
   void _openStockReportPreview() {
+    final now = DateTime.now();
+    final eff = _effectivePreviewData;
+    final dari = _userPickedDate
+        ? DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day)
+        : (eff?.periodeDari ?? DateTime(now.year, now.month, 1));
+    final sampai = _userPickedDate
+        ? DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day)
+        : (eff?.periodeSampai ?? now);
+    final r = _report;
+
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const LaporanStokPreviewPage(),
+        builder: (_) => LaporanStokA4PreviewPage(
+          dariTanggal: dari,
+          sampaiTanggal: sampai,
+          periodText: _activeTanggalText,
+          storeName: r.storeName,
+          address: r.address,
+          contactLine: r.contactLine,
+          ownerName: r.ownerName,
+          locationDate: r.locationDate,
+        ),
+      ),
+    );
+  }
+
+  (DateTime, DateTime) _activeDateRange() {
+    final now = DateTime.now();
+    final eff = _effectivePreviewData;
+    final dari = _userPickedDate
+        ? DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day)
+        : (eff?.periodeDari ?? DateTime(now.year, now.month, 1));
+    final sampai = _userPickedDate
+        ? DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day)
+        : (eff?.periodeSampai ?? now);
+    return (dari, sampai);
+  }
+
+  void _openProductReportPreview() {
+    final (dari, sampai) = _activeDateRange();
+    final r = _report;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LaporanProdukA4PreviewPage(
+          dariTanggal: dari,
+          sampaiTanggal: sampai,
+          periodText: _activeTanggalText,
+          storeName: r.storeName,
+          address: r.address,
+          contactLine: r.contactLine,
+          ownerName: r.ownerName,
+          locationDate: r.locationDate,
+        ),
+      ),
+    );
+  }
+
+  void _openExpenseReportPreview() {
+    final (dari, sampai) = _activeDateRange();
+    final r = _report;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LaporanPengeluaranA4PreviewPage(
+          dariTanggal: dari,
+          sampaiTanggal: sampai,
+          periodText: _activeTanggalText,
+          storeName: r.storeName,
+          address: r.address,
+          contactLine: r.contactLine,
+          ownerName: r.ownerName,
+          locationDate: r.locationDate,
+        ),
+      ),
+    );
+  }
+
+  void _openPaymentMethodReportPreview() {
+    final (dari, sampai) = _activeDateRange();
+    final r = _report;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LaporanMetodeBayarA4PreviewPage(
+          dariTanggal: dari,
+          sampaiTanggal: sampai,
+          periodText: _activeTanggalText,
+          storeName: r.storeName,
+          address: r.address,
+          contactLine: r.contactLine,
+          ownerName: r.ownerName,
+          locationDate: r.locationDate,
+        ),
+      ),
+    );
+  }
+
+  void _openAnnualReportPreview() {
+    final eff = _effectivePreviewData;
+    final initialYear =
+        eff?.periodeDari?.year ?? _selectedDate.year;
+    final r = _report;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LaporanTahunanA4PreviewPage(
+          initialYear: initialYear,
+          storeName: r.storeName,
+          address: r.address,
+          contactLine: r.contactLine,
+          ownerName: r.ownerName,
+          locationDate: r.locationDate,
+        ),
       ),
     );
   }
@@ -593,7 +777,14 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
   Widget build(BuildContext context) {
     final report = _report;
     final cashDrawerReport = _cashDrawerReport;
-    final hasAnyMatch = _isTransaksiMatch || _isKasLaciMatch || _isStokMatch;
+    final hasAnyMatch =
+        _isTransaksiMatch ||
+        _isKasLaciMatch ||
+        _isStokMatch ||
+        _isProdukMatch ||
+        _isPengeluaranMatch ||
+        _isMetodeBayarMatch ||
+        _isTahunanMatch;
 
     return SizedBox.expand(
       child: ColoredBox(
@@ -629,8 +820,10 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
                         Row(
                           children: [
                             Expanded(child: _searchField()),
-                            const SizedBox(width: 8),
-                            _datePickerButton(compact: true),
+                            if (widget.showSingleDatePicker) ...[
+                              const SizedBox(width: 8),
+                              _datePickerButton(compact: true),
+                            ],
                           ],
                         ),
                       ],
@@ -640,8 +833,10 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
                       children: [
                         _title(isPhone),
                         const Spacer(),
-                        _datePickerButton(compact: false),
-                        const SizedBox(width: 10),
+                        if (widget.showSingleDatePicker) ...[
+                          _datePickerButton(compact: false),
+                          const SizedBox(width: 10),
+                        ],
                         SizedBox(
                           width: isTablet ? 220 : 260,
                           child: _searchField(),
@@ -659,7 +854,21 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
                       ),
                     ),
                   ],
-                  SizedBox(height: isPhone ? 18 : 24),
+                  SizedBox(height: isPhone ? 16 : 20),
+                  // Ringkasan Cepat Periode Aktif (Jumlah Transaksi Keseluruhan & Pendapatan)
+                  _PeriodSummaryStrip(
+                    periodeText: _activeTanggalText,
+                    totalTransaksi:
+                        widget.previewData?.totalTransaksi ??
+                        report.totalTransaksi,
+                    totalPendapatan:
+                        widget.previewData?.totalOmzet ?? report.grandTotal,
+                    totalTunai: widget.previewData?.totalTunai ?? 0,
+                    totalNonTunai: widget.previewData?.totalNonTunai ?? 0,
+                    totalPengeluaran: (widget.previewData?.bebanItems ?? const [])
+                        .fold<num>(0, (s, b) => s + b.nominal),
+                  ),
+                  SizedBox(height: isPhone ? 16 : 20),
                   if (hasAnyMatch)
                     Wrap(
                       spacing: isPhone ? 14 : 20,
@@ -670,6 +879,16 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
                             report: report,
                             cardWidth: cardWidth,
                             onTap: _openPreview,
+                          ),
+                        if (_isTahunanMatch)
+                          _AnnualRevenueDocumentCard(
+                            periodText: _activeTanggalText,
+                            storeName: report.storeName,
+                            address: report.address,
+                            contactLine: report.contactLine,
+                            ownerName: report.ownerName,
+                            cardWidth: cardWidth,
+                            onTap: _openAnnualReportPreview,
                           ),
                         if (_isKasLaciMatch)
                           _CashDrawerDocumentCard(
@@ -686,6 +905,36 @@ class _KelolaLaporanContentState extends State<KelolaLaporanContent> {
                             ownerName: report.ownerName,
                             cardWidth: cardWidth,
                             onTap: _openStockReportPreview,
+                          ),
+                        if (_isProdukMatch)
+                          _ProductReportDocumentCard(
+                            periodText: _activeTanggalText,
+                            storeName: report.storeName,
+                            address: report.address,
+                            contactLine: report.contactLine,
+                            ownerName: report.ownerName,
+                            cardWidth: cardWidth,
+                            onTap: _openProductReportPreview,
+                          ),
+                        if (_isPengeluaranMatch)
+                          _ExpenseReportDocumentCard(
+                            periodText: _activeTanggalText,
+                            storeName: report.storeName,
+                            address: report.address,
+                            contactLine: report.contactLine,
+                            ownerName: report.ownerName,
+                            cardWidth: cardWidth,
+                            onTap: _openExpenseReportPreview,
+                          ),
+                        if (_isMetodeBayarMatch)
+                          _PaymentMethodReportDocumentCard(
+                            periodText: _activeTanggalText,
+                            storeName: report.storeName,
+                            address: report.address,
+                            contactLine: report.contactLine,
+                            ownerName: report.ownerName,
+                            cardWidth: cardWidth,
+                            onTap: _openPaymentMethodReportPreview,
                           ),
                       ],
                     )
@@ -1124,7 +1373,63 @@ class _FinancialReportDocument extends StatelessWidget {
             placeholderRows: thumbnailPreview ? 5 : 6,
           ),
 
-          const SizedBox(height: 36),
+          const SizedBox(height: 18),
+
+          // --------------------------------------------------
+          // RINGKASAN TOTAL KESELURUHAN TRANSAKSI (SEMUA SHIFT)
+          // --------------------------------------------------
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5FB),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _navy.withValues(alpha: 0.35), width: 1.2),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'RINGKASAN TOTAL KESELURUHAN TRANSAKSI',
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Shift Pagi: ${report.siangRows.length} transaksi (${report.totalItemSiang} item)  •  '
+                      'Shift Malam: ${report.malamRows.length} transaksi (${report.totalItemMalam} item)',
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Total Keseluruhan: ${report.totalTransaksi} Transaksi '
+                      '(${report.totalItemKeseluruhan} Item)  |  '
+                      '${CelciousReportExport.formatRupiah(report.grandTotal)}',
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 28),
 
           // --------------------------------------------------
           // TANDA TANGAN (Owner, Kasir Siang, Kasir Malam)
@@ -1305,9 +1610,17 @@ class _ShiftReportTable extends StatelessWidget {
               children: [
                 _cell('Total', align: TextAlign.center, bold: true),
                 const SizedBox.shrink(),
+                _cell(
+                  '${rows.length} Trx',
+                  align: TextAlign.center,
+                  bold: true,
+                ),
                 const SizedBox.shrink(),
-                const SizedBox.shrink(),
-                const SizedBox.shrink(),
+                _cell(
+                  '${rows.fold<int>(0, (s, r) => s + r.jumlahPemesanan)}',
+                  align: TextAlign.center,
+                  bold: true,
+                ),
                 const SizedBox.shrink(),
                 _cell(
                   emptyZero
@@ -2579,7 +2892,7 @@ class _StockReportDocumentCardState extends State<_StockReportDocumentCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'LAPORAN STOK & PRODUK',
+                              'LAPORAN MANAJEMEN STOK',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -2589,11 +2902,11 @@ class _StockReportDocumentCardState extends State<_StockReportDocumentCard> {
                               ),
                             ),
                             const SizedBox(height: 1),
-                            Text(
-                              'Stok, Penjualan Produk & Waste',
+                            const Text(
+                              'Persediaan, Kontrol Min & Waste',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _muted,
                                 fontSize: 8.8,
                                 fontWeight: FontWeight.w600,
@@ -2707,7 +3020,7 @@ class _StockReportThumbnailDocument extends StatelessWidget {
           Container(height: 2, color: _navy),
           const SizedBox(height: 14),
           const Text(
-            'LAPORAN MANAJEMEN STOK, ANALISIS PENJUALAN & WASTE',
+            'LAPORAN MANAJEMEN STOK & KONTROL PERSEDIAAN',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: _navy,
@@ -2727,25 +3040,25 @@ class _StockReportThumbnailDocument extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          _miniSection('1. Kondisi Stok Bahan Baku', const [
+          _miniSection('1. Daftar Belanja Prioritas (Stok Minimum)', const [
             'No',
             'Nama Bahan',
             'Sisa Stok',
+            'Saran Beli',
+          ]),
+          const SizedBox(height: 16),
+          _miniSection('2. Pemakaian Bahan & Kontrol Overstock', const [
+            'No',
+            'Nama Bahan',
+            'Pemakaian',
             'Status',
           ]),
           const SizedBox(height: 16),
-          _miniSection('2. Analisis Penjualan Produk', const [
-            'No',
-            'Nama Produk',
-            'Terjual',
-            'Omzet',
-          ]),
-          const SizedBox(height: 16),
-          _miniSection('3. Riwayat Stok Masuk & Waste', const [
+          _miniSection('3. Rekap Persediaan & Waste', const [
             'No',
             'Bahan',
-            'Jenis',
-            'Jumlah',
+            'Stok / Min',
+            'Nilai Aset',
           ]),
           const SizedBox(height: 28),
           Align(
@@ -2831,33 +3144,1427 @@ class _StockReportThumbnailDocument extends StatelessWidget {
 }
 
 // ============================================================
-// HALAMAN DETAIL LAPORAN STOK, PENJUALAN PRODUK & WASTE (OWNER)
+// KARTU DOKUMEN: LAPORAN PENJUALAN & ANALISIS PRODUK
 // ============================================================
 
-class LaporanStokPreviewPage extends StatelessWidget {
-  const LaporanStokPreviewPage({super.key});
+class _ProductReportDocumentCard extends StatefulWidget {
+  const _ProductReportDocumentCard({
+    required this.periodText,
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.ownerName,
+    required this.cardWidth,
+    required this.onTap,
+  });
+
+  final String periodText;
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String ownerName;
+  final double cardWidth;
+  final VoidCallback onTap;
+
+  @override
+  State<_ProductReportDocumentCard> createState() =>
+      _ProductReportDocumentCardState();
+}
+
+class _ProductReportDocumentCardState
+    extends State<_ProductReportDocumentCard> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final isPhone = MediaQuery.sizeOf(context).width < 600;
-    return Scaffold(
-      backgroundColor: _pageBg,
-      appBar: AppBar(
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        titleSpacing: 4,
-        title: Text(
-          'LAPORAN STOK, PRODUK & WASTE',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: isPhone ? 13 : 15,
-            fontWeight: FontWeight.w700,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -4 : 0, 0),
+        width: widget.cardWidth,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _hovered
+                ? _navy.withValues(alpha: 0.35)
+                : const Color(0xFFD1DEE9),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _navy.withValues(alpha: _hovered ? 0.22 : 0.12),
+              blurRadius: _hovered ? 18 : 10,
+              offset: Offset(0, _hovered ? 8 : 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: widget.onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(7, 7, 7, 6),
+                  child: AspectRatio(
+                    aspectRatio: 0.72,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFD9E2EC)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: IgnorePointer(
+                        child: FittedBox(
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                          clipBehavior: Clip.hardEdge,
+                          child: SizedBox(
+                            width: 660,
+                            child: _ProductReportThumbnailDocument(
+                              storeName: widget.storeName,
+                              address: widget.address,
+                              contactLine: widget.contactLine,
+                              periodText: widget.periodText,
+                              ownerName: widget.ownerName,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(9, 7, 9, 9),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEAF3FB),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(15),
+                    ),
+                    border: Border(
+                      top: BorderSide(color: Color(0xFFCDE0F0)),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF585CE5),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Icon(
+                          Icons.local_cafe_rounded,
+                          color: Colors.white,
+                          size: 13,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'LAPORAN PENJUALAN PRODUK',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            const Text(
+                              'Best Seller, Slow Moving & Laba',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _muted,
+                                fontSize: 8.8,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        color: _navy,
+                        size: 13,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-      body: const LaporanStokEmbeddedView(),
+    );
+  }
+}
+
+class _ProductReportThumbnailDocument extends StatelessWidget {
+  const _ProductReportThumbnailDocument({
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.periodText,
+    required this.ownerName,
+  });
+
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String periodText;
+  final String ownerName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(30, 26, 30, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: _logoBlue,
+                  shape: BoxShape.circle,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: const AppBrandingLogo(
+                  height: 60,
+                  fit: BoxFit.cover,
+                  fallbackIcon: Icons.local_cafe_rounded,
+                  fallbackIconSize: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      storeName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      address,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 10.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      contactLine,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 74),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(height: 2, color: _navy),
+          const SizedBox(height: 14),
+          const Text(
+            'LAPORAN PENJUALAN & ANALISIS PRODUK CELCIOUS COFFEE',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _navy,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Periode $periodText',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Color(0xFF334B61),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 18),
+          _miniSection('1. Produk Paling Banyak Terjual (Best Seller)', const [
+            'No',
+            'Nama Produk',
+            'Terjual',
+            'Omzet',
+            'Est. Laba',
+          ]),
+          const SizedBox(height: 18),
+          _miniSection('2. Produk Kurang Laku (Slow Moving)', const [
+            'No',
+            'Nama Produk',
+            'Kategori',
+            'Terjual',
+            'Status',
+          ]),
+          const SizedBox(height: 32),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Column(
+              children: [
+                Text(
+                  '($ownerName)',
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Text(
+                  'Owner',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniSection(String title, List<String> cols) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: _navy,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Table(
+          border: TableBorder.all(color: _tableBorder, width: 0.9),
+          children: [
+            TableRow(
+              decoration: const BoxDecoration(color: _navyBar),
+              children: [
+                for (final c in cols)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 7,
+                    ),
+                    child: Text(
+                      c,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            for (var i = 0; i < 4; i++)
+              TableRow(
+                children: [
+                  for (var j = 0; j < cols.length; j++)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                      child: Text('', style: TextStyle(fontSize: 10)),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================
+// RINGKASAN PERIODE AKTIF (JUMLAH TRANSAKSI & PENDAPATAN)
+// ============================================================
+
+class _PeriodSummaryStrip extends StatelessWidget {
+  const _PeriodSummaryStrip({
+    required this.periodeText,
+    required this.totalTransaksi,
+    required this.totalPendapatan,
+    required this.totalTunai,
+    required this.totalNonTunai,
+    required this.totalPengeluaran,
+  });
+
+  final String periodeText;
+  final int totalTransaksi;
+  final num totalPendapatan;
+  final num totalTunai;
+  final num totalNonTunai;
+  final num totalPengeluaran;
+
+  @override
+  Widget build(BuildContext context) {
+    final bersih = totalPendapatan - totalPengeluaran;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: _kSoftShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.analytics_outlined, color: _navy, size: 17),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Ringkasan Periode: $periodeText',
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              _pill(
+                label: 'Total Transaksi',
+                value: '$totalTransaksi Transaksi',
+                color: _navy,
+              ),
+              _pill(
+                label: 'Pendapatan (Omzet)',
+                value: CelciousReportExport.formatRupiah(totalPendapatan),
+                color: const Color(0xFF0B6285),
+              ),
+              _pill(
+                label: 'Tunai / Non-Tunai',
+                value:
+                    '${CelciousReportExport.formatRupiah(totalTunai)} / ${CelciousReportExport.formatRupiah(totalNonTunai)}',
+                color: _muted,
+              ),
+              _pill(
+                label: 'Pendapatan Bersih',
+                value: CelciousReportExport.formatRupiah(bersih),
+                color: bersih >= 0
+                    ? const Color(0xFF159B76)
+                    : const Color(0xFFDC4C5B),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// KARTU DOKUMEN: GRAFIK & LAPORAN TAHUNAN + PENDAPATAN
+// (DESAIN SERAGAM A4 DOKUMEN DENGAN KARTU LAPORAN LAINNYA)
+// ============================================================
+
+class _AnnualRevenueDocumentCard extends StatefulWidget {
+  const _AnnualRevenueDocumentCard({
+    required this.periodText,
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.ownerName,
+    required this.cardWidth,
+    required this.onTap,
+  });
+
+  final String periodText;
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String ownerName;
+  final double cardWidth;
+  final VoidCallback onTap;
+
+  @override
+  State<_AnnualRevenueDocumentCard> createState() =>
+      _AnnualRevenueDocumentCardState();
+}
+
+class _AnnualRevenueDocumentCardState
+    extends State<_AnnualRevenueDocumentCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -4 : 0, 0),
+        width: widget.cardWidth,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _hovered
+                ? _navy.withValues(alpha: 0.35)
+                : const Color(0xFFD1DEE9),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _navy.withValues(alpha: _hovered ? 0.22 : 0.12),
+              blurRadius: _hovered ? 18 : 10,
+              offset: Offset(0, _hovered ? 8 : 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: widget.onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(7, 7, 7, 6),
+                  child: AspectRatio(
+                    aspectRatio: 0.72,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFD9E2EC)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: IgnorePointer(
+                        child: FittedBox(
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                          clipBehavior: Clip.hardEdge,
+                          child: SizedBox(
+                            width: 660,
+                            child: _AnnualReportThumbnailDocument(
+                              storeName: widget.storeName,
+                              address: widget.address,
+                              contactLine: widget.contactLine,
+                              periodText: widget.periodText,
+                              ownerName: widget.ownerName,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(9, 7, 9, 9),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEAF3FB),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(15),
+                    ),
+                    border: Border(
+                      top: BorderSide(color: Color(0xFFCDE0F0)),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0B6285),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Icon(
+                          Icons.bar_chart_rounded,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'LAPORAN TAHUNAN TERPADU',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              'Semua Laporan Terpadu • ${widget.periodText}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 8.8,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        color: _navy,
+                        size: 13,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AnnualReportThumbnailDocument extends StatelessWidget {
+  const _AnnualReportThumbnailDocument({
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.periodText,
+    required this.ownerName,
+  });
+
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String periodText;
+  final String ownerName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(30, 26, 30, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: _logoBlue,
+                  shape: BoxShape.circle,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: const AppBrandingLogo(
+                  height: 60,
+                  fit: BoxFit.cover,
+                  fallbackIcon: Icons.local_cafe_rounded,
+                  fallbackIconSize: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      storeName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      address,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 10.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      contactLine,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 74),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(height: 2, color: _navy),
+          const SizedBox(height: 14),
+          const Text(
+            'LAPORAN TAHUNAN TERPADU CELCIOUS COFFEE',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _navy,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Rangkuman Transaksi, Kas, Produk & Stok ($periodText)',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Color(0xFF334B61),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '1. Grafik Pendapatan Bulanan (Januari - Desember)',
+            style: TextStyle(
+              color: _navy,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            height: 112,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              border: Border.all(color: _tableBorder, width: 0.9),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final h in const [
+                  0.45, 0.62, 0.50, 0.78, 0.68, 0.85,
+                  0.72, 0.90, 0.66, 0.80, 0.74, 0.95,
+                ])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: FractionallySizedBox(
+                        heightFactor: h,
+                        alignment: Alignment.bottomCenter,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: h > 0.8
+                                ? const Color(0xFF159B76)
+                                : _navy,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(3),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '2. Rekap Pendapatan & Pengeluaran Bulanan',
+            style: TextStyle(
+              color: _navy,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Table(
+            border: TableBorder.all(color: _tableBorder, width: 0.9),
+            children: [
+              TableRow(
+                decoration: const BoxDecoration(color: _navyBar),
+                children: [
+                  for (final col in const [
+                    'Bulan',
+                    'Trx',
+                    'Omzet',
+                    'Pengeluaran',
+                    'Bersih',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 7,
+                      ),
+                      child: Text(
+                        col,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              for (final b in const ['Januari', 'Februari', 'Maret', 'April'])
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 7,
+                      ),
+                      child: Text(
+                        b,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    for (var j = 0; j < 4; j++)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 7,
+                        ),
+                        child: Text('', style: TextStyle(fontSize: 10)),
+                      ),
+                  ],
+                ),
+              TableRow(
+                decoration: const BoxDecoration(color: _subtotalBg),
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                    child: Text(
+                      'TOTAL TAHUN',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  for (var j = 0; j < 4; j++)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                      child: Text('', style: TextStyle(fontSize: 10)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Column(
+              children: [
+                Text(
+                  '($ownerName)',
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Text(
+                  'Owner',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExpenseReportDocumentCard extends StatelessWidget {
+  const _ExpenseReportDocumentCard({
+    required this.periodText,
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.ownerName,
+    required this.cardWidth,
+    required this.onTap,
+  });
+
+  final String periodText;
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String ownerName;
+  final double cardWidth;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _MiniA4ReportCard(
+      cardWidth: cardWidth,
+      badgeIcon: Icons.receipt_long_rounded,
+      badgeColor: const Color(0xFFDC2626),
+      footerTitle: 'LAPORAN PENGELUARAN',
+      footerSubtitle: 'Kas Keluar & Belanja Stok',
+      docTitle: 'LAPORAN PENGELUARAN CELCIOUS COFFEE',
+      periodText: periodText,
+      storeName: storeName,
+      address: address,
+      contactLine: contactLine,
+      ownerName: ownerName,
+      sections: const [
+        (
+          '1. Ringkasan Pengeluaran',
+          ['Komponen', 'Jumlah', 'Nominal'],
+        ),
+        (
+          '2. Pengeluaran Kas Laci (Operasional)',
+          ['No', 'Waktu', 'Keterangan', 'Nominal'],
+        ),
+        (
+          '3. Belanja / Restock Bahan Baku',
+          ['No', 'Bahan Baku', 'Jumlah', 'Biaya'],
+        ),
+      ],
+      onTap: onTap,
+    );
+  }
+}
+
+class _PaymentMethodReportDocumentCard extends StatelessWidget {
+  const _PaymentMethodReportDocumentCard({
+    required this.periodText,
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.ownerName,
+    required this.cardWidth,
+    required this.onTap,
+  });
+
+  final String periodText;
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String ownerName;
+  final double cardWidth;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _MiniA4ReportCard(
+      cardWidth: cardWidth,
+      badgeIcon: Icons.payments_rounded,
+      badgeColor: const Color(0xFF0B6285),
+      footerTitle: 'LAPORAN METODE BAYAR',
+      footerSubtitle: 'Tunai, QRIS & Transfer',
+      docTitle: 'LAPORAN METODE PEMBAYARAN CELCIOUS COFFEE',
+      periodText: periodText,
+      storeName: storeName,
+      address: address,
+      contactLine: contactLine,
+      ownerName: ownerName,
+      sections: const [
+        (
+          '1. Ringkasan Kanal Pembayaran',
+          ['Kanal', 'Transaksi', 'Nominal'],
+        ),
+        (
+          '2. Rincian Per Metode Pembayaran',
+          ['No', 'Metode', 'Kategori', 'Nominal'],
+        ),
+      ],
+      onTap: onTap,
+    );
+  }
+}
+
+class _MiniA4ReportCard extends StatefulWidget {
+  const _MiniA4ReportCard({
+    required this.cardWidth,
+    required this.badgeIcon,
+    required this.badgeColor,
+    required this.footerTitle,
+    required this.footerSubtitle,
+    required this.docTitle,
+    required this.periodText,
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.ownerName,
+    required this.sections,
+    required this.onTap,
+  });
+
+  final double cardWidth;
+  final IconData badgeIcon;
+  final Color badgeColor;
+  final String footerTitle;
+  final String footerSubtitle;
+  final String docTitle;
+  final String periodText;
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String ownerName;
+  final List<(String, List<String>)> sections;
+  final VoidCallback onTap;
+
+  @override
+  State<_MiniA4ReportCard> createState() => _MiniA4ReportCardState();
+}
+
+class _MiniA4ReportCardState extends State<_MiniA4ReportCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.02 : 1.0,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: widget.cardWidth,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: _hovered ? _navy : const Color(0xFFC8D7E5),
+              width: _hovered ? 1.8 : 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _navy.withValues(alpha: _hovered ? 0.22 : 0.12),
+                blurRadius: _hovered ? 18 : 10,
+                offset: Offset(0, _hovered ? 8 : 4),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: widget.onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(7, 7, 7, 6),
+                    child: AspectRatio(
+                      aspectRatio: 0.72,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFD9E2EC)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: IgnorePointer(
+                          child: FittedBox(
+                            fit: BoxFit.fitWidth,
+                            alignment: Alignment.topCenter,
+                            clipBehavior: Clip.hardEdge,
+                            child: SizedBox(
+                              width: 660,
+                              child: _MiniA4ThumbnailDocument(
+                                storeName: widget.storeName,
+                                address: widget.address,
+                                contactLine: widget.contactLine,
+                                docTitle: widget.docTitle,
+                                periodText: widget.periodText,
+                                ownerName: widget.ownerName,
+                                sections: widget.sections,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(9, 7, 9, 9),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEAF3FB),
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(15),
+                      ),
+                      border: Border(
+                        top: BorderSide(color: Color(0xFFCDE0F0)),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: widget.badgeColor,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(
+                            widget.badgeIcon,
+                            color: Colors.white,
+                            size: 13,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.footerTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                widget.footerSubtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _muted,
+                                  fontSize: 8.8,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.open_in_new_rounded,
+                          color: _navy,
+                          size: 13,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniA4ThumbnailDocument extends StatelessWidget {
+  const _MiniA4ThumbnailDocument({
+    required this.storeName,
+    required this.address,
+    required this.contactLine,
+    required this.docTitle,
+    required this.periodText,
+    required this.ownerName,
+    required this.sections,
+  });
+
+  final String storeName;
+  final String address;
+  final String contactLine;
+  final String docTitle;
+  final String periodText;
+  final String ownerName;
+  final List<(String, List<String>)> sections;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(30, 26, 30, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: _logoBlue,
+                  shape: BoxShape.circle,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: const AppBrandingLogo(
+                  height: 60,
+                  fit: BoxFit.cover,
+                  fallbackIcon: Icons.local_cafe_rounded,
+                  fallbackIconSize: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      storeName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      address,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 10.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      contactLine,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 74),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(height: 2, color: _navy),
+          const SizedBox(height: 14),
+          Text(
+            docTitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _navy,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Periode $periodText',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (final (title, cols) in sections) ...[
+            Text(
+              title,
+              style: const TextStyle(
+                color: _navy,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Table(
+              border: TableBorder.all(color: _tableBorder, width: 0.9),
+              children: [
+                TableRow(
+                  decoration: const BoxDecoration(color: _navyBar),
+                  children: [
+                    for (final c in cols)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 7,
+                        ),
+                        child: Text(
+                          c,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                for (var i = 0; i < 3; i++)
+                  TableRow(
+                    children: [
+                      for (var j = 0; j < cols.length; j++)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 8,
+                          ),
+                          child: Text('', style: TextStyle(fontSize: 10)),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          const SizedBox(height: 18),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Column(
+              children: [
+                Text(
+                  '($ownerName)',
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Text(
+                  'Owner',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

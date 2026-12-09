@@ -3,6 +3,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kasir_celcious_coffe/data/api_service.dart';
 import 'package:kasir_celcious_coffe/data/owner_profile_store.dart';
+import 'package:kasir_celcious_coffe/features/owner/application/stock_control_helper.dart';
 import 'package:kasir_celcious_coffe/features/reports/application/celcious_report_export.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -206,12 +207,6 @@ class LaporanStokExport {
     final logoBytes = await CelciousReportExport.loadBrandLogoBytes();
 
     final ringkasan = (laporan['ringkasan'] as Map?) ?? {};
-    final terlaris = (laporan['produk_terlaris'] as List? ?? const [])
-        .whereType<Map>()
-        .toList();
-    final kurangLaku = (laporan['produk_kurang_laku'] as List? ?? const [])
-        .whereType<Map>()
-        .toList();
     final cepatHabis = (laporan['bahan_cepat_habis'] as List? ?? const [])
         .whereType<Map>()
         .toList();
@@ -225,43 +220,242 @@ class LaporanStokExport {
     final ownerName = CelciousReportExport.resolveOwnerName(
       OwnerProfileStore.ownerName.value,
     );
+    final customMaxMap = await StockControlHelper.loadCustomMaxStocks();
+
+    // Evaluasi kontrol stok berbasis minimum & anti-menumpuk untuk setiap bahan baku
+    final evaluatedMap = <String, StockControlEvaluation>{};
+    final evaluations = <StockControlEvaluation>[];
+    for (final raw in rekap) {
+      final stokVal = _num(raw['stok_tersedia'] ?? raw['stok']);
+      final nilaiVal = _num(raw['nilai_persediaan']);
+      final hargaBeli = _num(raw['harga_beli']) > 0
+          ? _num(raw['harga_beli'])
+          : (stokVal > 0 ? nilaiVal / stokVal : 0.0);
+      final normalized = <String, dynamic>{
+        ...raw,
+        'stok': stokVal,
+        'harga_beli': hargaBeli,
+      };
+      final eval = StockControlHelper.evaluate(
+        normalized,
+        customMaxMap: customMaxMap,
+      );
+      evaluations.add(eval);
+      evaluatedMap[eval.nama.toLowerCase()] = eval;
+    }
+
+    final perluRestock = evaluations.where((e) => e.perluRestock).toList()
+      ..sort((a, b) {
+        final cmp = a.level.index.compareTo(b.level.index);
+        return cmp != 0 ? cmp : a.nama.compareTo(b.nama);
+      });
+    final overstockList = evaluations.where((e) => e.isOverstock).toList()
+      ..sort((a, b) => b.modalBerlebih.compareTo(a.modalBerlebih));
+
+    final countHabis =
+        evaluations.where((e) => e.level == StockControlLevel.habis).length;
+    final countMenipis =
+        evaluations.where((e) => e.level == StockControlLevel.menipis).length;
+    final countHampirMin = evaluations
+        .where((e) => e.level == StockControlLevel.mendekatiMinimum)
+        .length;
+    final countBerlebih = overstockList.length;
+    final countAman =
+        evaluations.where((e) => e.level == StockControlLevel.aman).length;
+
+    final totalEstBiayaRestock = perluRestock.fold<double>(
+      0,
+      (s, e) => s + e.estimasiBiayaRestock,
+    );
+    final totalModalBerlebih = overstockList.fold<double>(
+      0,
+      (s, e) => s + e.modalBerlebih,
+    );
+
+    // Filter pemakaian bahan baku yang benar-benar terpakai dari transaksi (> 0)
+    final pemakaianAktif = cepatHabis
+        .where((b) => _num(b['total_pemakaian']) > 0)
+        .toList();
+
+    // Urutkan rekap berdasarkan prioritas status: Habis -> Menipis -> Hampir Min -> Berlebih -> Aman
+    int statusRank(StockControlLevel lvl) {
+      switch (lvl) {
+        case StockControlLevel.habis:
+          return 0;
+        case StockControlLevel.menipis:
+          return 1;
+        case StockControlLevel.mendekatiMinimum:
+          return 2;
+        case StockControlLevel.berlebih:
+          return 3;
+        case StockControlLevel.aman:
+          return 4;
+      }
+    }
+
+    final rekapSorted = List<Map>.from(rekap)
+      ..sort((a, b) {
+        final na = (a['nama_bahan_baku'] ?? '').toString().trim().toLowerCase();
+        final nb = (b['nama_bahan_baku'] ?? '').toString().trim().toLowerCase();
+        final ea = evaluatedMap[na];
+        final eb = evaluatedMap[nb];
+        final ra = ea != null ? statusRank(ea.level) : 4;
+        final rb = eb != null ? statusRank(eb.level) : 4;
+        if (ra != rb) return ra.compareTo(rb);
+        return na.compareTo(nb);
+      });
+
+    final totalNilaiAsetRekap = rekapSorted.fold<double>(
+      0,
+      (s, b) => s + _num(b['nilai_persediaan']),
+    );
 
     final navyPdf = PdfColor.fromInt(0xFF0B2540);
     final mutedPdf = PdfColor.fromInt(0xFF64788B);
-    final borderPdf = PdfColor.fromInt(0xFF8EA4B8);
-    final zebraBg = PdfColor.fromInt(0xFFF7FAFD);
+    final borderPdf = PdfColor.fromInt(0xFFCBD5E1);
+    final zebraBg = PdfColor.fromInt(0xFFF8FAFC);
+    final softBg = PdfColor.fromInt(0xFFEEF5FB);
+    final redPdf = PdfColor.fromInt(0xFFDC2626);
+    final amberPdf = PdfColor.fromInt(0xFFD97706);
+    final greenPdf = PdfColor.fromInt(0xFF0F9D75);
+    final indigoPdf = PdfColor.fromInt(0xFF4F46E5);
 
-    pw.Widget sectionTitle(String text) => pw.Padding(
+    PdfColor colorForLevel(StockControlLevel lvl) {
+      switch (lvl) {
+        case StockControlLevel.habis:
+          return redPdf;
+        case StockControlLevel.menipis:
+        case StockControlLevel.mendekatiMinimum:
+          return amberPdf;
+        case StockControlLevel.berlebih:
+          return indigoPdf;
+        case StockControlLevel.aman:
+          return greenPdf;
+      }
+    }
+
+    pw.Widget sectionTitle(String text, {String? subtitle}) => pw.Padding(
       padding: const pw.EdgeInsets.only(top: 14, bottom: 6),
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(
-          fontSize: 9.8,
-          fontWeight: pw.FontWeight.bold,
-          color: navyPdf,
-        ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(
+            children: [
+              pw.Container(width: 3.5, height: 12, color: navyPdf),
+              pw.SizedBox(width: 6),
+              pw.Expanded(
+                child: pw.Text(
+                  text,
+                  style: pw.TextStyle(
+                    fontSize: 9.6,
+                    fontWeight: pw.FontWeight.bold,
+                    color: navyPdf,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (subtitle != null) ...[
+            pw.SizedBox(height: 2),
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(left: 9.5),
+              child: pw.Text(
+                subtitle,
+                style: pw.TextStyle(fontSize: 7.6, color: mutedPdf),
+              ),
+            ),
+          ],
+        ],
       ),
     );
+
+    pw.Widget kpiBox({
+      required String label,
+      required String value,
+      required String sub,
+      required PdfColor accent,
+    }) {
+      return pw.Expanded(
+        child: pw.Container(
+          padding: const pw.EdgeInsets.all(8),
+          decoration: pw.BoxDecoration(
+            color: zebraBg,
+            borderRadius: pw.BorderRadius.circular(5),
+            border: pw.Border.all(color: borderPdf, width: 0.7),
+          ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                label,
+                style: pw.TextStyle(
+                  fontSize: 7.2,
+                  fontWeight: pw.FontWeight.bold,
+                  color: mutedPdf,
+                ),
+              ),
+              pw.SizedBox(height: 3),
+              pw.Text(
+                value,
+                style: pw.TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: accent,
+                ),
+              ),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                sub,
+                style: pw.TextStyle(fontSize: 6.8, color: mutedPdf),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     pw.Widget buildTable(
       List<String> headers,
       List<List<String>> rows, {
       Map<int, pw.Alignment>? alignments,
+      Map<int, pw.TableColumnWidth>? columnWidths,
     }) {
       return pw.TableHelper.fromTextArray(
         headers: headers,
         data: rows,
-        border: pw.TableBorder.all(color: borderPdf, width: 0.7),
+        border: pw.TableBorder.all(color: borderPdf, width: 0.6),
+        columnWidths: columnWidths,
         headerStyle: pw.TextStyle(
-          fontSize: 8.3,
+          fontSize: 7.8,
           fontWeight: pw.FontWeight.bold,
           color: PdfColors.white,
         ),
         headerDecoration: pw.BoxDecoration(color: navyPdf),
-        cellStyle: const pw.TextStyle(fontSize: 8),
+        cellStyle: const pw.TextStyle(fontSize: 7.6),
         oddRowDecoration: pw.BoxDecoration(color: zebraBg),
-        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4.5),
         cellAlignments: alignments ?? {},
+      );
+    }
+
+    pw.Widget cellText(
+      String text, {
+      pw.TextAlign align = pw.TextAlign.left,
+      bool bold = false,
+      PdfColor? color,
+      double size = 7.4,
+    }) {
+      return pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 4.5, vertical: 4),
+        child: pw.Text(
+          text,
+          textAlign: align,
+          style: pw.TextStyle(
+            fontSize: size,
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            color: color ?? PdfColors.black,
+          ),
+        ),
       );
     }
 
@@ -269,7 +463,7 @@ class LaporanStokExport {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(28),
+        margin: const pw.EdgeInsets.fromLTRB(26, 26, 26, 26),
         footer: (ctx) => pw.Container(
           padding: const pw.EdgeInsets.only(top: 6),
           decoration: pw.BoxDecoration(
@@ -279,18 +473,18 @@ class LaporanStokExport {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'Dokumen Sah Internal Celcious Coffee • $docNo',
-                style: pw.TextStyle(fontSize: 7.5, color: mutedPdf),
+                'Dokumen Sah Internal Celcious Coffee | $docNo',
+                style: pw.TextStyle(fontSize: 7.4, color: mutedPdf),
               ),
               pw.Text(
                 'Halaman ${ctx.pageNumber} dari ${ctx.pagesCount}',
-                style: pw.TextStyle(fontSize: 7.5, color: mutedPdf),
+                style: pw.TextStyle(fontSize: 7.4, color: mutedPdf),
               ),
             ],
           ),
         ),
         build: (ctx) => [
-          // KOP SURAT SERAGAM DENGAN LAPORAN TRANSAKSI
+          // KOP SURAT RESMI
           _pdfKopSurat(
             storeName: storeName,
             address: address,
@@ -301,24 +495,24 @@ class LaporanStokExport {
           ),
           pw.SizedBox(height: 8),
           pw.Divider(color: navyPdf, thickness: 1.5),
-          pw.SizedBox(height: 8),
+          pw.SizedBox(height: 6),
           pw.Center(
             child: pw.Column(
               children: [
                 pw.Text(
-                  'LAPORAN MANAJEMEN STOK CELCIOUS COFFEE',
+                  'LAPORAN MANAJEMEN & KONTROL STOK CELCIOUS COFFEE',
                   textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: pw.FontWeight.bold,
                     color: navyPdf,
                   ),
                 ),
-                pw.SizedBox(height: 3),
+                pw.SizedBox(height: 2),
                 pw.Text(
-                  'Periode $labelPeriode',
+                  'Periode $labelPeriode  |  Dicetak: $longDate',
                   style: pw.TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 8.5,
                     fontWeight: pw.FontWeight.bold,
                     color: mutedPdf,
                   ),
@@ -327,117 +521,242 @@ class LaporanStokExport {
             ),
           ),
 
-          // 1. RINGKASAN KPI
-          sectionTitle('1. RINGKASAN PERSEDIAAN & KINERJA STOK'),
+          // 1. RINGKASAN EKSEKUTIF (4 KARTU KPI + TABEL RINGKAS)
+          sectionTitle(
+            '1. RINGKASAN EKSEKUTIF PERSEDIAAN & KONTROL STOK',
+            subtitle:
+                'Ringkasan kondisi modal persediaan, kebutuhan restock berbasis minimum, dan potensi penumpukan stok.',
+          ),
+          pw.Row(
+            children: [
+              kpiBox(
+                label: 'NILAI PERSEDIAAN',
+                value: _rupiah(_num(ringkasan['total_nilai_persediaan'])),
+                sub: '${evaluations.length} bahan aktif',
+                accent: navyPdf,
+              ),
+              pw.SizedBox(width: 7),
+              kpiBox(
+                label: 'EST. BELANJA RESTOCK',
+                value: _rupiah(totalEstBiayaRestock),
+                sub: '${perluRestock.length} bahan prioritas',
+                accent: perluRestock.isEmpty ? greenPdf : amberPdf,
+              ),
+              pw.SizedBox(width: 7),
+              kpiBox(
+                label: 'MODAL TERTAHAN (OVERSTOCK)',
+                value: _rupiah(totalModalBerlebih),
+                sub: '$countBerlebih bahan melebihi maks',
+                accent: countBerlebih > 0 ? indigoPdf : greenPdf,
+              ),
+              pw.SizedBox(width: 7),
+              kpiBox(
+                label: 'KERUGIAN WASTE',
+                value: _rupiah(_num(ringkasan['total_kerugian_waste'])),
+                sub: terbuang.isEmpty ? '0% waste' : '${terbuang.length} bahan',
+                accent: _num(ringkasan['total_kerugian_waste']) > 0
+                    ? redPdf
+                    : greenPdf,
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 8),
           buildTable(
-            ['Indikator', 'Nilai'],
+            ['Indikator Kinerja Operasional', 'Nilai'],
             [
               [
-                'Total Nilai Persediaan Bahan Baku',
-                _rupiah(_num(ringkasan['total_nilai_persediaan'])),
-              ],
-              [
-                'Total Biaya Pembelian (Restock)',
-                _rupiah(_num(ringkasan['total_biaya_pembelian'])),
-              ],
-              [
-                'Total Porsi Produk Terjual (Lunas)',
+                'Total Porsi Produk Terjual (Transaksi Lunas)',
                 '${_angka(_num(ringkasan['total_item_terjual']))} porsi',
               ],
               [
-                'Estimasi Total HPP Pemakaian Resep',
+                'Estimasi Total HPP Pemakaian Bahan Resep',
                 _rupiah(_num(ringkasan['total_estimasi_hpp'])),
               ],
               [
-                'Total Kerugian Bahan Terbuang / Rusak (Waste)',
-                _rupiah(_num(ringkasan['total_kerugian_waste'])),
+                'Total Biaya Pembelian (Restock) Periode Ini',
+                _rupiah(_num(ringkasan['total_biaya_pembelian'])),
               ],
               [
-                'Status Bahan Baku (Aktif / Menipis / Habis)',
-                '${ringkasan['total_bahan_baku'] ?? 0} aktif  •  ${ringkasan['total_bahan_menipis'] ?? 0} menipis  •  ${ringkasan['total_bahan_habis'] ?? 0} habis',
+                'Sebaran Status Kontrol Stok',
+                '$countAman Aman  |  $countHampirMin Hampir Min  |  $countMenipis Menipis  |  $countHabis Habis  |  $countBerlebih Berlebih',
               ],
             ],
             alignments: {1: pw.Alignment.centerRight},
           ),
 
-          // 2. PRODUK TERLARIS
-          sectionTitle('2. PRODUK PALING BANYAK TERJUAL (BEST SELLER)'),
-          if (terlaris.isEmpty)
-            pw.Text(
-              'Belum ada penjualan produk lunas pada periode ini.',
-              style: pw.TextStyle(fontSize: 8.5, color: mutedPdf),
+          // 2. DAFTAR BELANJA PRIORITAS (BERBASIS STOK MINIMUM)
+          sectionTitle(
+            '2. DAFTAR BELANJA PRIORITAS (BERBASIS STOK MINIMUM)',
+            subtitle:
+                'Pengadaan dipicu saat stok menyentuh/mendekati batas minimum (bukan belanja berkala) agar operasional aman tanpa menumpuk modal.',
+          ),
+          if (perluRestock.isEmpty)
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromInt(0xFFECFDF5),
+                borderRadius: pw.BorderRadius.circular(4),
+                border: pw.Border.all(color: greenPdf, width: 0.6),
+              ),
+              child: pw.Text(
+                'Semua stok bahan baku masih berada di atas batas peringatan dini. Belum diperlukan belanja restock saat ini.',
+                style: pw.TextStyle(
+                  fontSize: 8,
+                  color: greenPdf,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
             )
           else
+            pw.Table(
+              border: pw.TableBorder.all(color: borderPdf, width: 0.6),
+              columnWidths: const {
+                0: pw.FixedColumnWidth(22),
+                1: pw.FlexColumnWidth(2.4),
+                2: pw.FlexColumnWidth(1.1),
+                3: pw.FlexColumnWidth(1.0),
+                4: pw.FlexColumnWidth(1.1),
+                5: pw.FlexColumnWidth(1.3),
+                6: pw.FlexColumnWidth(1.0),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: pw.BoxDecoration(color: navyPdf),
+                  children: [
+                    cellText('No', align: pw.TextAlign.center, bold: true, color: PdfColors.white),
+                    cellText('Nama Bahan', bold: true, color: PdfColors.white),
+                    cellText('Sisa Stok', align: pw.TextAlign.right, bold: true, color: PdfColors.white),
+                    cellText('Batas Min', align: pw.TextAlign.right, bold: true, color: PdfColors.white),
+                    cellText('Saran Beli', align: pw.TextAlign.right, bold: true, color: PdfColors.white),
+                    cellText('Est. Biaya', align: pw.TextAlign.right, bold: true, color: PdfColors.white),
+                    cellText('Status', align: pw.TextAlign.center, bold: true, color: PdfColors.white),
+                  ],
+                ),
+                for (var i = 0; i < perluRestock.length; i++)
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isOdd ? zebraBg : PdfColors.white,
+                    ),
+                    children: [
+                      cellText('${i + 1}', align: pw.TextAlign.center),
+                      cellText(perluRestock[i].nama, bold: true),
+                      cellText(
+                        '${_angka(perluRestock[i].stok)} ${perluRestock[i].satuan}',
+                        align: pw.TextAlign.right,
+                      ),
+                      cellText(
+                        '${_angka(perluRestock[i].stokMinimum)} ${perluRestock[i].satuan}',
+                        align: pw.TextAlign.right,
+                      ),
+                      cellText(
+                        '+${_angka(perluRestock[i].saranJumlahRestock)} ${perluRestock[i].satuan}',
+                        align: pw.TextAlign.right,
+                        bold: true,
+                        color: navyPdf,
+                      ),
+                      cellText(
+                        _rupiah(perluRestock[i].estimasiBiayaRestock),
+                        align: pw.TextAlign.right,
+                      ),
+                      cellText(
+                        perluRestock[i].statusLabel.toUpperCase(),
+                        align: pw.TextAlign.center,
+                        bold: true,
+                        color: colorForLevel(perluRestock[i].level),
+                      ),
+                    ],
+                  ),
+                pw.TableRow(
+                  decoration: pw.BoxDecoration(color: softBg),
+                  children: [
+                    cellText('', align: pw.TextAlign.center),
+                    cellText('TOTAL ESTIMASI BIAYA RESTOCK', bold: true, color: navyPdf),
+                    cellText(''),
+                    cellText(''),
+                    cellText('${perluRestock.length} Bahan', align: pw.TextAlign.right, bold: true, color: navyPdf),
+                    cellText(_rupiah(totalEstBiayaRestock), align: pw.TextAlign.right, bold: true, color: navyPdf),
+                    cellText('PRIORITAS', align: pw.TextAlign.center, bold: true, color: amberPdf),
+                  ],
+                ),
+              ],
+            ),
+
+          // 3. KONTROL STOK BERLEBIH (OVERSTOCK / MODAL TERTANAM)
+          if (overstockList.isNotEmpty) ...[
+            sectionTitle(
+              '3. KONTROL STOK BERLEBIH / OVERSTOCK (TUNDA RESTOCK)',
+              subtitle:
+                  'Bahan baku berikut melebihi batas maksimum (3x minimum). Tunda pembelian agar stok dapur tidak menumpuk dan modal tidak tertahan.',
+            ),
             buildTable(
-              ['No', 'Nama Produk', 'Kategori', 'Terjual', 'Omzet', 'Est. HPP', 'Est. Laba'],
-              List.generate(terlaris.length, (i) {
-                final p = terlaris[i];
-                return [
-                  '${i + 1}',
-                  '${p['nama_produk'] ?? '-'}',
-                  '${p['kategori'] ?? '-'}',
-                  '${_angka(_num(p['total_terjual']))}x',
-                  _rupiah(_num(p['total_omzet'])),
-                  _rupiah(_num(p['estimasi_hpp'])),
-                  _rupiah(_num(p['estimasi_laba'])),
-                ];
-              }),
+              ['No', 'Nama Bahan', 'Stok Saat Ini', 'Batas Maks', 'Kelebihan', 'Modal Tertahan'],
+              [
+                ...List.generate(overstockList.take(8).length, (i) {
+                  final e = overstockList[i];
+                  final lebih = e.stok - e.stokMaksimum;
+                  return [
+                    '${i + 1}',
+                    e.nama,
+                    '${_angka(e.stok)} ${e.satuan}',
+                    '${_angka(e.stokMaksimum)} ${e.satuan}',
+                    '+${_angka(lebih)} ${e.satuan}',
+                    _rupiah(e.modalBerlebih),
+                  ];
+                }),
+                [
+                  '',
+                  overstockList.length > 8
+                      ? 'TOTAL (${overstockList.length} bahan overstock, ditampilkan 8 terbesar)'
+                      : 'TOTAL MODAL TERTAHAN OVERSTOCK (${overstockList.length} bahan)',
+                  '',
+                  '',
+                  '',
+                  _rupiah(totalModalBerlebih),
+                ],
+              ],
               alignments: {
                 0: pw.Alignment.center,
+                2: pw.Alignment.centerRight,
                 3: pw.Alignment.centerRight,
                 4: pw.Alignment.centerRight,
                 5: pw.Alignment.centerRight,
-                6: pw.Alignment.centerRight,
               },
             ),
+          ],
 
-          // 3. PRODUK KURANG LAKU
-          sectionTitle('3. PRODUK KURANG LAKU / PERLU EVALUASI (SLOW MOVING)'),
-          if (kurangLaku.isEmpty)
+          // 4. PEMAKAIAN BAHAN BAKU DARI TRANSAKSI (HUBUNGAN STOK & PENJUALAN)
+          sectionTitle(
+            '4. PEMAKAIAN BAHAN BAKU DARI TRANSAKSI KASIR',
+            subtitle:
+                'Menampilkan bahan baku yang terpotong otomatis oleh transaksi penjualan lunas pada periode ini.',
+          ),
+          if (pemakaianAktif.isEmpty)
             pw.Text(
-              'Semua produk aktif terjual dengan baik.',
-              style: pw.TextStyle(fontSize: 8.5, color: mutedPdf),
+              'Belum ada pemakaian bahan baku dari transaksi lunas pada periode ini.',
+              style: pw.TextStyle(fontSize: 8, color: mutedPdf),
             )
           else
             buildTable(
-              ['No', 'Nama Produk', 'Kategori', 'Terjual', 'Omzet'],
-              List.generate(kurangLaku.length, (i) {
-                final p = kurangLaku[i];
-                return [
-                  '${i + 1}',
-                  '${p['nama_produk'] ?? '-'}',
-                  '${p['kategori'] ?? '-'}',
-                  '${_angka(_num(p['total_terjual']))}x',
-                  _rupiah(_num(p['total_omzet'])),
-                ];
-              }),
-              alignments: {
-                0: pw.Alignment.center,
-                3: pw.Alignment.centerRight,
-                4: pw.Alignment.centerRight,
-              },
-            ),
-
-          // 4. BAHAN PALING CEPAT HABIS
-          sectionTitle('4. BAHAN BAKU PALING CEPAT HABIS (PEMAKAIAN TERTINGGI)'),
-          if (cepatHabis.isEmpty)
-            pw.Text(
-              'Belum ada pemakaian bahan baku dari transaksi pada periode ini.',
-              style: pw.TextStyle(fontSize: 8.5, color: mutedPdf),
-            )
-          else
-            buildTable(
-              ['Nama Bahan', 'Pemakaian', 'Sisa Stok', 'Rata/Hari', 'Est. Habis', 'Status'],
-              cepatHabis.map((b) {
+              ['Nama Bahan', 'Terpakai', 'Sisa Stok', 'Rata/Hari', 'Ketahanan Stok', 'Status'],
+              pemakaianAktif.map((b) {
                 final sat = b['satuan'] ?? '';
-                final est = b['estimasi_habis_hari'];
+                final estNum = _num(b['estimasi_habis_hari']);
+                final estText = b['estimasi_habis_hari'] == null
+                    ? '-'
+                    : (estNum > 90 ? '> 90 hari (Aman)' : '${_angka(estNum)} hari');
+                final nama = (b['nama_bahan_baku'] ?? '-').toString();
+                final eval = evaluatedMap[nama.trim().toLowerCase()];
+                final statusTxt = eval != null
+                    ? eval.statusLabel.toUpperCase()
+                    : '${b['status_stok'] ?? 'aman'}'.toUpperCase();
                 return [
-                  '${b['nama_bahan_baku'] ?? '-'}',
+                  nama,
                   '${_angka(_num(b['total_pemakaian']))} $sat',
                   '${_angka(_num(b['stok_tersedia']))} $sat',
                   '${_angka(_num(b['rata_pemakaian_harian']))} $sat',
-                  est == null ? '-' : '$est hari',
-                  '${b['status_stok'] ?? 'aman'}'.toUpperCase(),
+                  estText,
+                  statusTxt,
                 ];
               }).toList(),
               alignments: {
@@ -449,16 +768,24 @@ class LaporanStokExport {
               },
             ),
 
-          // 5. BAHAN TERBUANG / WASTE
-          sectionTitle('5. BAHAN TERBUANG / RUSAK / KEDALUWARSA (WASTE)'),
+          // 5. BAHAN TERBUANG / RUSAK / KEDALUWARSA (WASTE)
+          sectionTitle(
+            '5. BAHAN TERBUANG / RUSAK / KEDALUWARSA (WASTE)',
+            subtitle:
+                'Rekap pengurangan stok manual akibat bahan rusak, tumpah, atau kedaluwarsa.',
+          ),
           if (terbuang.isEmpty)
             pw.Text(
-              'Tidak ada bahan baku terbuang / rusak pada periode ini (0% waste).',
-              style: pw.TextStyle(fontSize: 8.5, color: mutedPdf),
+              'Status Waste / Bahan Rusak: Tidak ada bahan baku terbuang atau rusak pada periode ini (0% waste).',
+              style: pw.TextStyle(
+                fontSize: 7.8,
+                color: greenPdf,
+                fontWeight: pw.FontWeight.bold,
+              ),
             )
           else
             buildTable(
-              ['Nama Bahan', 'Alasan', 'Jumlah', 'Estimasi Kerugian', 'Catatan'],
+              ['Nama Bahan (Waste)', 'Alasan', 'Jumlah', 'Estimasi Kerugian', 'Catatan'],
               terbuang.map((w) {
                 return [
                   '${w['nama_bahan_baku'] ?? '-'}',
@@ -474,54 +801,139 @@ class LaporanStokExport {
               },
             ),
 
-          // 6. REKAP PERSEDIAAN LENGKAP
-          sectionTitle('6. REKAP PERSEDIAAN & MUTASI BAHAN BAKU'),
-          buildTable(
-            ['Nama Bahan', 'Kategori', 'Stok', 'Min', 'Status', 'Nilai Aset', 'Pemakaian'],
-            rekap.map((b) {
-              final sat = b['satuan'] ?? '';
-              return [
-                '${b['nama_bahan_baku'] ?? '-'}',
-                '${b['kategori'] ?? '-'}',
-                '${_angka(_num(b['stok_tersedia']))} $sat',
-                '${_angka(_num(b['stok_minimum']))} $sat',
-                '${b['status_stok'] ?? 'aman'}'.toUpperCase(),
-                _rupiah(_num(b['nilai_persediaan'])),
-                '${_angka(_num(b['total_pemakaian']))} $sat',
-              ];
-            }).toList(),
-            alignments: {
-              2: pw.Alignment.centerRight,
-              3: pw.Alignment.centerRight,
-              4: pw.Alignment.center,
-              5: pw.Alignment.centerRight,
-              6: pw.Alignment.centerRight,
+          // 6. REKAP LENGKAP PERSEDIAAN BAHAN BAKU (DIURUTKAN BERDASARKAN PRIORITAS)
+          sectionTitle(
+            '6. REKAP LENGKAP PERSEDIAAN BAHAN BAKU (URUTAN PRIORITAS STATUS)',
+            subtitle:
+                'Diurutkan dari bahan Habis, Menipis, Hampir Minimum, Berlebih (Overstock), hingga Aman agar mudah diaudit.',
+          ),
+          pw.Table(
+            border: pw.TableBorder.all(color: borderPdf, width: 0.6),
+            columnWidths: const {
+              0: pw.FixedColumnWidth(20),
+              1: pw.FlexColumnWidth(2.3),
+              2: pw.FlexColumnWidth(1.2),
+              3: pw.FlexColumnWidth(1.1),
+              4: pw.FlexColumnWidth(0.95),
+              5: pw.FlexColumnWidth(0.95),
+              6: pw.FlexColumnWidth(0.95),
+              7: pw.FlexColumnWidth(1.15),
+              8: pw.FlexColumnWidth(0.95),
             },
+            children: [
+              pw.TableRow(
+                decoration: pw.BoxDecoration(color: navyPdf),
+                children: [
+                  cellText('No', align: pw.TextAlign.center, bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Nama Bahan', bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Kategori', bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Stok', align: pw.TextAlign.right, bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Min', align: pw.TextAlign.right, bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Maks', align: pw.TextAlign.right, bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Pakai', align: pw.TextAlign.right, bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Nilai Aset', align: pw.TextAlign.right, bold: true, color: PdfColors.white, size: 7.2),
+                  cellText('Status', align: pw.TextAlign.center, bold: true, color: PdfColors.white, size: 7.2),
+                ],
+              ),
+              for (var i = 0; i < rekapSorted.length; i++)
+                () {
+                  final b = rekapSorted[i];
+                  final sat = b['satuan'] ?? '';
+                  final nama = (b['nama_bahan_baku'] ?? '-').toString();
+                  final eval = evaluatedMap[nama.trim().toLowerCase()];
+                  final level = eval?.level ?? StockControlLevel.aman;
+                  final maxVal = eval?.stokMaksimum ?? (_num(b['stok_minimum']) * 3);
+                  final statusLabel = eval != null
+                      ? eval.statusLabel.toUpperCase()
+                      : '${b['status_stok'] ?? 'aman'}'.toUpperCase();
+                  return pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isOdd ? zebraBg : PdfColors.white,
+                    ),
+                    children: [
+                      cellText('${i + 1}', align: pw.TextAlign.center, size: 7.0),
+                      cellText(nama, bold: level != StockControlLevel.aman, size: 7.0),
+                      cellText('${b['kategori'] ?? '-'}', size: 6.9, color: mutedPdf),
+                      cellText('${_angka(_num(b['stok_tersedia']))} $sat', align: pw.TextAlign.right, size: 7.0),
+                      cellText('${_angka(_num(b['stok_minimum']))} $sat', align: pw.TextAlign.right, size: 7.0),
+                      cellText('${_angka(maxVal)} $sat', align: pw.TextAlign.right, size: 7.0, color: mutedPdf),
+                      cellText('${_angka(_num(b['total_pemakaian']))} $sat', align: pw.TextAlign.right, size: 7.0),
+                      cellText(_rupiah(_num(b['nilai_persediaan'])), align: pw.TextAlign.right, size: 7.0),
+                      cellText(
+                        statusLabel,
+                        align: pw.TextAlign.center,
+                        bold: true,
+                        color: colorForLevel(level),
+                        size: 6.8,
+                      ),
+                    ],
+                  );
+                }(),
+              pw.TableRow(
+                decoration: pw.BoxDecoration(color: softBg),
+                children: [
+                  cellText('', size: 7.2),
+                  cellText('TOTAL NILAI PERSEDIAAN (${rekapSorted.length} BAHAN)', bold: true, color: navyPdf, size: 7.2),
+                  cellText('', size: 7.2),
+                  cellText('', size: 7.2),
+                  cellText('', size: 7.2),
+                  cellText('', size: 7.2),
+                  cellText('', size: 7.2),
+                  cellText(_rupiah(totalNilaiAsetRekap), align: pw.TextAlign.right, bold: true, color: navyPdf, size: 7.4),
+                  cellText('', size: 7.2),
+                ],
+              ),
+            ],
           ),
 
-          // FOOTER TANDA TANGAN OWNER (SERAGAM DENGAN LAPORAN TRANSAKSI)
-          pw.SizedBox(height: 28),
+          // BLOK TANDA TANGAN SEIMBANG & RESMI
+          pw.SizedBox(height: 26),
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(
-                'Mengetahui :',
-                style: pw.TextStyle(fontSize: 9.2, color: navyPdf),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  pw.Text(
+                    'Disiapkan oleh,',
+                    style: pw.TextStyle(fontSize: 8.8, color: navyPdf),
+                  ),
+                  pw.SizedBox(height: 42),
+                  pw.Text(
+                    '(Admin / Pengelola Stok)',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(
+                      fontSize: 8.8,
+                      fontWeight: pw.FontWeight.bold,
+                      color: navyPdf,
+                    ),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    'Operasional Dapur',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(fontSize: 8, color: mutedPdf),
+                  ),
+                ],
               ),
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
                   pw.Text(
                     'Langkat, $longDate',
-                    style: pw.TextStyle(fontSize: 9.2, color: navyPdf),
+                    style: pw.TextStyle(fontSize: 8.8, color: navyPdf),
                   ),
-                  pw.SizedBox(height: 44),
+                  pw.Text(
+                    'Mengetahui,',
+                    style: pw.TextStyle(fontSize: 8.8, color: navyPdf),
+                  ),
+                  pw.SizedBox(height: 32),
                   pw.Text(
                     '($ownerName)',
                     textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
-                      fontSize: 9.2,
+                      fontSize: 8.8,
                       fontWeight: pw.FontWeight.bold,
                       color: navyPdf,
                     ),
@@ -530,7 +942,7 @@ class LaporanStokExport {
                   pw.Text(
                     'Owner',
                     textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(fontSize: 8.5, color: mutedPdf),
+                    style: pw.TextStyle(fontSize: 8, color: mutedPdf),
                   ),
                 ],
               ),
@@ -580,12 +992,6 @@ class LaporanStokExport {
     excel.rename('Sheet1', 'Persediaan Bahan');
 
     final rekap = (laporan['rekap_bahan'] as List? ?? const [])
-        .whereType<Map>()
-        .toList();
-    final terlaris = (laporan['produk_terlaris'] as List? ?? const [])
-        .whereType<Map>()
-        .toList();
-    final kurangLaku = (laporan['produk_kurang_laku'] as List? ?? const [])
         .whereType<Map>()
         .toList();
     final cepatHabis = (laporan['bahan_cepat_habis'] as List? ?? const [])
@@ -858,64 +1264,7 @@ class LaporanStokExport {
       colWidths: const [7, 24, 16, 14, 14, 10, 12, 18, 20, 11, 14, 16],
     );
 
-    // Sheet 2: Analisis Produk
-    final semuaProduk = <List<xl.CellValue>>[
-      ...List.generate(terlaris.length, (i) {
-        final p = terlaris[i];
-        return [
-          xl.IntCellValue(i + 1),
-          xl.TextCellValue('Terlaris'),
-          xl.TextCellValue('${p['nama_produk'] ?? '-'}'),
-          xl.TextCellValue('${p['kategori'] ?? '-'}'),
-          xl.IntCellValue(_num(p['total_terjual']).toInt()),
-          xl.TextCellValue(_rupiah(_num(p['total_omzet']))),
-          xl.TextCellValue(_rupiah(_num(p['estimasi_hpp']))),
-          xl.TextCellValue(_rupiah(_num(p['estimasi_laba']))),
-        ];
-      }),
-      ...List.generate(kurangLaku.length, (i) {
-        final p = kurangLaku[i];
-        return [
-          xl.IntCellValue(terlaris.length + i + 1),
-          xl.TextCellValue('Kurang Laku'),
-          xl.TextCellValue('${p['nama_produk'] ?? '-'}'),
-          xl.TextCellValue('${p['kategori'] ?? '-'}'),
-          xl.IntCellValue(_num(p['total_terjual']).toInt()),
-          xl.TextCellValue(_rupiah(_num(p['total_omzet']))),
-          xl.TextCellValue(_rupiah(_num(p['estimasi_hpp']))),
-          xl.TextCellValue(_rupiah(_num(p['estimasi_laba']))),
-        ];
-      }),
-    ];
-
-    writeStyledTable(
-      sheet: excel['Analisis Produk'],
-      reportTitle: 'LAPORAN ANALISIS PENJUALAN PRODUK CELCIOUS COFFEE',
-      headers: const [
-        'No',
-        'Kelompok',
-        'Nama Produk',
-        'Kategori',
-        'Terjual (Porsi)',
-        'Total Omzet',
-        'Estimasi HPP',
-        'Estimasi Laba',
-      ],
-      rows: semuaProduk,
-      aligns: const [
-        xl.HorizontalAlign.Center,
-        xl.HorizontalAlign.Center,
-        xl.HorizontalAlign.Left,
-        xl.HorizontalAlign.Left,
-        xl.HorizontalAlign.Center,
-        xl.HorizontalAlign.Right,
-        xl.HorizontalAlign.Right,
-        xl.HorizontalAlign.Right,
-      ],
-      colWidths: const [7, 15, 26, 16, 15, 20, 20, 20],
-    );
-
-    // Sheet 3: Bahan Cepat Habis
+    // Sheet 2: Bahan Cepat Habis (khusus pemakaian bahan baku)
     writeStyledTable(
       sheet: excel['Bahan Cepat Habis'],
       reportTitle: 'LAPORAN BAHAN BAKU CEPAT HABIS CELCIOUS COFFEE',

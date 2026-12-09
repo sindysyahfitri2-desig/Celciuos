@@ -4,8 +4,8 @@ import 'package:kasir_celcious_coffe/ui/pages/LaporanPage.dart';
 
 import 'package:kasir_celcious_coffe/features/owner/application/kt_data_service.dart';
 import 'package:kasir_celcious_coffe/features/owner/application/kt_model.dart';
+import 'package:kasir_celcious_coffe/features/owner/application/stock_management_service.dart';
 
-import 'modal_keuntungan.dart';
 import 'Riwayat_transaksi.dart';
 
 // ==============================================================
@@ -323,6 +323,14 @@ class _KelolaTransaksiPageState extends State<KelolaTransaksiPage> {
                     BarisKartuRingkasan(
                       kartu: [
                         KartuRingkasan(
+                          judul: 'Total Transaksi',
+                          nominal: '${rekap.totalTransaksi} Transaksi',
+                          icon: Icons.receipt_long_rounded,
+                          bawah: KartuRingkasan.pilHijau(
+                            'Total Omzet: ${formatRupiah(rekap.totalPenjualan, kapital: true)}',
+                          ),
+                        ),
+                        KartuRingkasan(
                           judul: 'Modal Awal Laci',
                           nominal: formatRupiah(rekap.modalAwal, kapital: true),
                           icon: Icons.point_of_sale,
@@ -354,30 +362,17 @@ class _KelolaTransaksiPageState extends State<KelolaTransaksiPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TabTombol(
-                        tabDipilih: tabDipilih,
-                        onPilih: (i) => setState(() => tabDipilih = i),
-                      ),
+                    // Fokus langsung ke Riwayat Transaksi & Dampak Stok Bahan Baku
+                    // (Grafik & ringkasan pendapatan sudah terpusat di Dashboard & Kelola Laporan)
+                    RiwayatTransaksiPanel(
+                      daftar: _transaksiTampil,
+                      onHapus: _konfirmasiHapus,
+                      onDetail: _tampilkanDetail,
                     ),
-                    const SizedBox(height: 18),
-
-                    // Konten tab ditampilkan langsung agar tinggi panel
-                    // mengikuti isi dan tidak tertahan oleh AnimatedSwitcher.
-                    if (tabDipilih == 0)
-                      RiwayatTransaksiPanel(
-                        daftar: _transaksiTampil,
-                        onHapus: _konfirmasiHapus,
-                        onDetail: _tampilkanDetail,
-                      )
-                    else
-                      ModalKeuntunganPanel(
-                        key: const ValueKey('modal-keuntungan'),
-                        rekap: rekap,
-                      ),
+                    const SizedBox(height: 22),
+                    const _DampakStokTransaksiCard(),
                   ],
                 ),
               ),
@@ -1009,6 +1004,223 @@ class TabTombol extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Kartu keterkaitan langsung antara Transaksi Penjualan Kasir dan Pemotongan Stok Bahan Baku.
+class _DampakStokTransaksiCard extends StatefulWidget {
+  const _DampakStokTransaksiCard();
+
+  @override
+  State<_DampakStokTransaksiCard> createState() =>
+      _DampakStokTransaksiCardState();
+}
+
+class _DampakStokTransaksiCardState extends State<_DampakStokTransaksiCard> {
+  bool _loading = true;
+  List<Map<String, dynamic>> _rows = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() => _loading = true);
+    try {
+      final list = await StockManagementService.getRiwayatStok(
+        jenis: 'penjualan',
+        limit: 8,
+      );
+      if (!mounted) return;
+      setState(() {
+        _rows = list;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  String _fmtQty(dynamic v) {
+    final d = double.tryParse(v?.toString() ?? '') ?? 0;
+    return d == d.roundToDouble() ? d.toInt().toString() : d.toStringAsFixed(1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: _bayanganBesar(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: KtWarna.navy.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.sync_alt_rounded,
+                  color: KtWarna.navy,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hubungan Transaksi & Pemotongan Stok Bahan Baku',
+                      style: TextStyle(
+                        color: KtWarna.navy,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Setiap transaksi lunas otomatis memotong stok bahan baku sesuai resep produk',
+                      style: TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat ulang dampak stok',
+                onPressed: _loading ? null : _load,
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: KtWarna.navy,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: KtWarna.navy,
+                ),
+              ),
+            )
+          else if (_rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'Belum ada pemotongan stok otomatis dari transaksi penjualan. '
+                'Pastikan produk sudah memiliki resep di menu Manajemen Stok → Resep Produk.',
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+              ),
+            )
+          else
+            Column(
+              children: _rows.map((r) {
+                final namaBahan = (r['bahan_baku'] is Map
+                        ? r['bahan_baku']['nama_bahan_baku']
+                        : r['nama_bahan_baku'])
+                    ?.toString() ??
+                    'Bahan Baku';
+                final satuan = (r['satuan'] ??
+                        (r['bahan_baku'] is Map
+                            ? r['bahan_baku']['satuan']
+                            : ''))
+                    .toString();
+                final jumlah = _fmtQty(r['jumlah']);
+                final sebelum = _fmtQty(r['stok_sebelum']);
+                final sesudah = _fmtQty(r['stok_setelah']);
+                final ket = (r['keterangan'] ?? 'Penjualan Kasir').toString();
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.arrow_circle_down_rounded,
+                        color: Color(0xFFDC4C5B),
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              namaBahan,
+                              style: const TextStyle(
+                                color: KtWarna.navy,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                            Text(
+                              ket,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF64748B),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '-$jumlah $satuan',
+                            style: const TextStyle(
+                              color: Color(0xFFDC4C5B),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            '$sebelum → $sesudah $satuan',
+                            style: const TextStyle(
+                              color: Color(0xFF475569),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
       ),
     );
   }
